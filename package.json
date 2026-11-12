@@ -1,0 +1,18 @@
+{
+  "name": "menugo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n web,api -c cyan,green \"npm run dev --workspace @menugo/web\" \"npm run dev --workspace @menugo/api\"",
+    "dev:web": "npm run dev --workspace @menugo/web",
+    "dev:api": "npm run dev --workspace @menugo/api",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
