@@ -89,6 +89,48 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(me.status, 200);
     assert.equal((await me.json()).data.restaurant.id, firstRestaurantId);
 
+    const restaurantResponse = await request("/api/restaurant", {}, cookies);
+    assert.equal(restaurantResponse.status, 200);
+    const restaurant = (await restaurantResponse.json()).data;
+    assert.equal(restaurant.slug, `test-${suffix}-one`);
+    assert.equal(restaurant.receivingOrders, true);
+
+    const restaurantUpdate = await request(
+      "/api/restaurant",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: "Updated Test Restaurant",
+          description: "Updated description",
+          logoUrl: null,
+          email: null,
+          receivingOrders: false,
+          menuMessage: "Welcome",
+        }),
+      },
+      cookies,
+    );
+    assert.equal(restaurantUpdate.status, 200);
+    const updatedRestaurant = (await restaurantUpdate.json()).data;
+    assert.equal(updatedRestaurant.name, "Updated Test Restaurant");
+    assert.equal(updatedRestaurant.menuMessage, "Welcome");
+    assert.equal(updatedRestaurant.receivingOrders, false);
+    const resumeRestaurant = await request(
+      "/api/restaurant",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ receivingOrders: true }),
+      },
+      cookies,
+    );
+    assert.equal(resumeRestaurant.status, 200);
+
+    const secondRestaurantProfile = await request("/api/restaurant", {}, second.cookie);
+    assert.equal(
+      (await secondRestaurantProfile.json()).data.id,
+      secondRestaurantId,
+    );
+
     const categoryResponse = await request(
       "/api/categories",
       { method: "POST", body: JSON.stringify({ name: `Meals ${suffix}` }) },
@@ -120,6 +162,20 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(tableResponse.status, 201);
     const table = (await tableResponse.json()).data;
 
+    const publicMenuResponse = await request(
+      `/api/public/menu/test-${suffix}-one/${table.id}`,
+    );
+    assert.equal(publicMenuResponse.status, 200);
+    const publicMenu = (await publicMenuResponse.json()).data;
+    assert.equal(publicMenu.restaurant.name, "Updated Test Restaurant");
+    assert.equal(publicMenu.table.id, table.id);
+    assert.equal(publicMenu.categories[0].products[0].id, product.id);
+
+    const menuForForeignTable = await request(
+      `/api/public/menu/test-${suffix}-one/${"0123456789abcdef01234567"}`,
+    );
+    assert.equal(menuForForeignTable.status, 404);
+
     const crossRestaurantCategory = await request("/api/categories", {}, second.cookie);
     assert.deepEqual((await crossRestaurantCategory.json()).data, []);
 
@@ -146,9 +202,33 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
 
     const orderPayload = {
       tableId: table.id,
-      items: [{ productId: product.id, quantity: 2, note: "No onion" }],
+      items: [
+        {
+          productId: product.id,
+          quantity: 1,
+          note: "No onion",
+          expectedPriceCents: product.priceCents,
+        },
+        {
+          productId: product.id,
+          quantity: 1,
+          note: "Extra sauce",
+          expectedPriceCents: product.priceCents,
+        },
+      ],
     };
     const idempotencyKey = `order-${suffix}`;
+    const stalePriceResponse = await request("/api/public/orders", {
+      method: "POST",
+      headers: { "Idempotency-Key": `stale-price-${suffix}` },
+      body: JSON.stringify({
+        ...orderPayload,
+        items: [{ ...orderPayload.items[0], expectedPriceCents: product.priceCents + 1 }],
+      }),
+    });
+    assert.equal(stalePriceResponse.status, 409);
+    assert.equal((await stalePriceResponse.json()).error.code, "PRICE_CHANGED");
+
     const orderResponse = await request("/api/public/orders", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
@@ -160,8 +240,65 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(orderBody.data.items[0].productName, "Test Dish");
     assert.equal(orderBody.data.items[0].unitPriceCents, 1590);
     assert.equal(orderBody.data.items[0].note, "No onion");
+    assert.equal(orderBody.data.items[1].note, "Extra sauce");
     assert.equal(orderBody.data.statusHistory.length, 1);
     assert.ok(orderBody.data.publicNumber > 0);
+    assert.equal("idempotencyKey" in orderBody.data, false);
+    assert.equal("idempotencyHash" in orderBody.data, false);
+    assert.equal("restaurantId" in orderBody.data, false);
+    assert.equal("productId" in orderBody.data.items[0], false);
+
+    const trackingResponse = await request(
+      `/api/public/orders/${orderBody.data.trackingToken}`,
+    );
+    assert.equal(trackingResponse.status, 200);
+    const trackedOrder = (await trackingResponse.json()).data;
+    assert.equal(trackedOrder.publicNumber, orderBody.data.publicNumber);
+    assert.equal(trackedOrder.table.name, table.name);
+    assert.equal(trackedOrder.items[0].productName, "Test Dish");
+    assert.equal(trackedOrder.statusHistory[0].status, "RECEIVED");
+    assert.equal("idempotencyKey" in trackedOrder, false);
+
+    const dashboardResponse = await request(
+      `/api/dashboard?date=${new Date().toISOString().slice(0, 10)}`,
+      {},
+      cookies,
+    );
+    assert.equal(dashboardResponse.status, 200);
+    const dashboard = (await dashboardResponse.json()).data;
+    assert.equal(dashboard.metrics.ordersToday, 1);
+    assert.equal(dashboard.metrics.ordersInProgress, 1);
+    assert.equal(dashboard.metrics.ordersReady, 0);
+    assert.equal(dashboard.metrics.orderValueCents, 3180);
+    assert.equal(dashboard.recentOrders[0].tableName, table.name);
+    assert.equal("idempotencyKey" in dashboard.recentOrders[0], false);
+
+    const otherDashboard = await request(
+      `/api/dashboard?date=${new Date().toISOString().slice(0, 10)}`,
+      {},
+      second.cookie,
+    );
+    assert.equal((await otherDashboard.json()).data.metrics.ordersToday, 0);
+
+    const invalidDashboardDate = await request(
+      "/api/dashboard?date=not-a-date",
+      {},
+      cookies,
+    );
+    assert.equal(invalidDashboardDate.status, 400);
+
+    await models.OrderModel.findByIdAndUpdate(orderBody.data.id, {
+      status: "CANCELLED",
+    });
+    const cancelledDashboard = await request(
+      `/api/dashboard?date=${new Date().toISOString().slice(0, 10)}`,
+      {},
+      cookies,
+    );
+    const cancelledMetrics = (await cancelledDashboard.json()).data.metrics;
+    assert.equal(cancelledMetrics.ordersToday, 1);
+    assert.equal(cancelledMetrics.ordersInProgress, 0);
+    assert.equal(cancelledMetrics.orderValueCents, 0);
 
     await models.ProductModel.findByIdAndUpdate(product.id, {
       name: "Renamed Dish",

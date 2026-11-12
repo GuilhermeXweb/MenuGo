@@ -5,6 +5,9 @@ import { categoriesRouter } from "./routes/categories.js";
 import { ordersRouter } from "./routes/orders.js";
 import { productsRouter } from "./routes/products.js";
 import { tablesRouter } from "./routes/tables.js";
+import { restaurantRouter } from "./routes/restaurant.js";
+import { dashboardRouter } from "./routes/dashboard.js";
+import { publicMenuRouter } from "./routes/public-menu.js";
 import { errorHandler, HttpError } from "./errors.js";
 import { isDatabaseReady } from "./database.js";
 
@@ -32,6 +35,9 @@ app.use("/api/auth", authRouter);
 app.use("/api/categories", categoriesRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/tables", tablesRouter);
+app.use("/api/restaurant", restaurantRouter);
+app.use("/api/dashboard", dashboardRouter);
+app.use("/api/public/menu", publicMenuRouter);
 app.use("/api/public/orders", ordersRouter);
 
 app.use((_request, _response, next) => {

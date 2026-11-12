@@ -45,6 +45,7 @@ const restaurantSchema = new Schema(
     phone: { type: String, maxlength: 30 },
     email: { type: String, maxlength: 254 },
     receivingOrders: { type: Boolean, default: true },
+    menuMessage: { type: String, maxlength: 500, default: "" },
   },
   commonOptions,
 );

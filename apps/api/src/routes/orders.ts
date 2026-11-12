@@ -3,7 +3,7 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { DiningTableModel, OrderModel, OrderSequenceModel, ProductModel, CategoryModel, RestaurantModel, OrderStatus } from "../models.js";
 import { HttpError } from "../errors.js";
-import { createOrderSchema } from "../validation.js";
+import { createOrderSchema, trackingParamsSchema } from "../validation.js";
 
 export const ordersRouter = Router();
 
@@ -47,8 +47,62 @@ function serializeOrder(order: { toJSON: () => Record<string, unknown> }) {
   const data = order.toJSON();
   data.table = { name: data.tableName };
   delete data.tableName;
+  delete data.restaurantId;
+  delete data.tableId;
+  delete data.idempotencyKey;
+  delete data.idempotencyHash;
+  if (Array.isArray(data.items)) {
+    data.items = (data.items as Array<Record<string, unknown>>).map((item) => ({
+      productName: item.productName,
+      unitPriceCents: item.unitPriceCents,
+      quantity: item.quantity,
+      note: item.note ?? "",
+    }));
+  }
+  if (Array.isArray(data.statusHistory)) {
+    data.statusHistory = (data.statusHistory as Array<Record<string, unknown>>).map((entry) => ({
+      status: entry.status,
+      createdAt: entry.createdAt,
+    }));
+  }
   return data;
 }
+
+ordersRouter.get("/:trackingToken", async (request, response) => {
+  const { trackingToken } = trackingParamsSchema.parse(request.params);
+  const order = await OrderModel.findOne({ trackingToken }).select(
+    "publicNumber tableName status totalCents items statusHistory createdAt",
+  );
+  if (!order) {
+    throw new HttpError(404, "ORDER_NOT_FOUND", "Pedido nao encontrado.");
+  }
+
+  const createdAt = order.get("createdAt");
+  if (!(createdAt instanceof Date)) {
+    throw new Error("Order creation timestamp is missing.");
+  }
+
+  response.json({
+    data: {
+      id: order.id,
+      publicNumber: order.publicNumber,
+      table: { name: order.tableName },
+      status: order.status,
+      totalCents: order.totalCents,
+      createdAt: createdAt.toISOString(),
+      items: order.items.map((item) => ({
+        productName: item.productName,
+        unitPriceCents: item.unitPriceCents,
+        quantity: item.quantity,
+        note: item.note ?? "",
+      })),
+      statusHistory: order.statusHistory.map((entry) => ({
+        status: entry.status,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    },
+  });
+});
 
 ordersRouter.post(
   "/",
@@ -119,11 +173,25 @@ ordersRouter.post(
       active: true,
       available: true,
     });
-    if (products.length !== productIds.length) {
+    if (products.length !== new Set(productIds).size) {
       throw new HttpError(
         409,
         "PRODUCT_UNAVAILABLE",
         "Um ou mais produtos nao estao disponiveis para pedido.",
+      );
+    }
+    const productById = new Map(products.map((product) => [product.id, product]));
+    if (
+      input.items.some(
+        (item) =>
+          item.expectedPriceCents !== undefined &&
+          productById.get(item.productId)?.priceCents !== item.expectedPriceCents,
+      )
+    ) {
+      throw new HttpError(
+        409,
+        "PRICE_CHANGED",
+        "O preco de um produto mudou. Atualize o cardapio antes de confirmar.",
       );
     }
 
@@ -141,7 +209,6 @@ ordersRouter.post(
       );
     }
 
-    const productById = new Map(products.map((product) => [product.id, product]));
     const totalCents = input.items.reduce((total, item) => {
       const product = productById.get(item.productId)!;
       return total + product.priceCents * item.quantity;
