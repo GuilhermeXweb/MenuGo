@@ -66,6 +66,10 @@ npm run build
 
 As rotas administrativas exigem sessao e papel OWNER ou MANAGER. Valores monetarios sao armazenados em centavos inteiros. Consulte `docs/desenvolvimento.md` para detalhes da validacao.
 
-## Status
+## Status do projeto
 
-A Etapa 1 e a implementacao da Etapa 2 estao concluidas usando MongoDB. Configure o MongoDB local e `MONGODB_URI` para executar os fluxos persistidos. Os dados do PostgreSQL local anterior nao sao migrados automaticamente. O escopo do MVP continua como proposta para aprovacao da equipe.
+- Etapa 1 (T01-T06): concluida.
+- Etapa 2 (T07-T17): implementacao concluida usando MongoDB e Mongoose, banco adotado oficialmente pelo projeto.
+- Etapa 3 (T18-T25): funcionalidades do painel administrativo implementadas; validacao formal dos criterios de aceite pendente.
+
+Configure o MongoDB local e `MONGODB_URI` para executar os fluxos persistidos. Consulte o PDF para o planejamento das etapas seguintes. O escopo do MVP continua como proposta para aprovacao da equipe.
