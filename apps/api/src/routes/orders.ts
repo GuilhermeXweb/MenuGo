@@ -1,0 +1,202 @@
+import { createHash, randomUUID } from "node:crypto";
+import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
+import { DiningTableModel, OrderModel, OrderSequenceModel, ProductModel, CategoryModel, RestaurantModel, OrderStatus } from "../models.js";
+import { HttpError } from "../errors.js";
+import { createOrderSchema } from "../validation.js";
+
+export const ordersRouter = Router();
+
+function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+}
+
+async function nextOrderNumber(restaurantId: string): Promise<number> {
+  try {
+    const sequence = await OrderSequenceModel.findOneAndUpdate(
+      { restaurantId },
+      { $inc: { value: 1 } },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
+    );
+    if (!sequence) {
+      throw new Error("Unable to allocate an order number.");
+    }
+    return sequence.value;
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) {
+      throw error;
+    }
+    const sequence = await OrderSequenceModel.findOneAndUpdate(
+      { restaurantId },
+      { $inc: { value: 1 } },
+      { returnDocument: "after", upsert: false },
+    );
+    if (!sequence) {
+      throw new Error("Unable to allocate an order number after a concurrent insert.");
+    }
+    return sequence.value;
+  }
+}
+
+function serializeOrder(order: { toJSON: () => Record<string, unknown> }) {
+  const data = order.toJSON();
+  data.table = { name: data.tableName };
+  delete data.tableName;
+  return data;
+}
+
+ordersRouter.post(
+  "/",
+  rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+  }),
+  async (request, response) => {
+    const input = createOrderSchema.parse(request.body);
+    const idempotencyKey = request.get("Idempotency-Key");
+    if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      throw new HttpError(
+        400,
+        "IDEMPOTENCY_KEY_REQUIRED",
+        "Envie um Idempotency-Key com 8 a 128 caracteres.",
+      );
+    }
+
+    const requestHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          tableId: input.tableId,
+          items: input.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            note: item.note ?? "",
+          })),
+        }),
+      )
+      .digest("hex");
+
+    const table = await DiningTableModel.findById(input.tableId).select(
+      "restaurantId name active",
+    );
+    if (!table || !table.active) {
+      throw new HttpError(400, "INVALID_TABLE", "A mesa nao existe ou esta desativada.");
+    }
+
+    const existing = await OrderModel.findOne({
+      restaurantId: table.restaurantId,
+      idempotencyKey,
+    });
+    if (existing) {
+      if (existing.idempotencyHash !== requestHash) {
+        throw new HttpError(
+          409,
+          "IDEMPOTENCY_KEY_REUSED",
+          "Esta chave ja foi usada para outro conteudo de pedido.",
+        );
+      }
+      response.status(200).json({ data: serializeOrder(existing), duplicate: true });
+      return;
+    }
+
+    const restaurant = await RestaurantModel.findById(table.restaurantId).select(
+      "receivingOrders",
+    );
+    if (!restaurant || !restaurant.receivingOrders) {
+      throw new HttpError(409, "ORDERS_PAUSED", "Este restaurante nao esta recebendo pedidos.");
+    }
+
+    const productIds = input.items.map((item) => item.productId);
+    const products = await ProductModel.find({
+      _id: { $in: productIds },
+      restaurantId: table.restaurantId,
+      active: true,
+      available: true,
+    });
+    if (products.length !== productIds.length) {
+      throw new HttpError(
+        409,
+        "PRODUCT_UNAVAILABLE",
+        "Um ou mais produtos nao estao disponiveis para pedido.",
+      );
+    }
+
+    const activeCategories = await CategoryModel.find({
+      _id: { $in: products.map((product) => product.categoryId) },
+      restaurantId: table.restaurantId,
+      active: true,
+    }).select("_id");
+    const activeCategoryIds = new Set(activeCategories.map((category) => category.id));
+    if (products.some((product) => !activeCategoryIds.has(product.categoryId.toString()))) {
+      throw new HttpError(
+        409,
+        "PRODUCT_UNAVAILABLE",
+        "Um ou mais produtos nao estao disponiveis para pedido.",
+      );
+    }
+
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const totalCents = input.items.reduce((total, item) => {
+      const product = productById.get(item.productId)!;
+      return total + product.priceCents * item.quantity;
+    }, 0);
+    if (!Number.isSafeInteger(totalCents) || totalCents > 2_147_483_647) {
+      throw new HttpError(400, "ORDER_TOTAL_TOO_LARGE", "O total do pedido excede o limite permitido.");
+    }
+
+    const publicNumber = await nextOrderNumber(table.restaurantId.toString());
+    try {
+      const order = await OrderModel.create({
+        restaurantId: table.restaurantId,
+        tableId: table._id,
+        tableName: table.name,
+        publicNumber,
+        trackingToken: randomUUID(),
+        idempotencyKey,
+        idempotencyHash: requestHash,
+        status: OrderStatus.RECEIVED,
+        totalCents,
+        items: input.items.map((item) => {
+          const product = productById.get(item.productId)!;
+          return {
+            productId: product._id,
+            productName: product.name,
+            unitPriceCents: product.priceCents,
+            quantity: item.quantity,
+            note: item.note,
+          };
+        }),
+        statusHistory: [{ status: OrderStatus.RECEIVED }],
+      });
+
+      response.status(201).json({ data: serializeOrder(order), duplicate: false });
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) {
+        throw error;
+      }
+
+      const duplicate = await OrderModel.findOne({
+        restaurantId: table.restaurantId,
+        idempotencyKey,
+      });
+      if (duplicate?.idempotencyHash === requestHash) {
+        response.status(200).json({ data: serializeOrder(duplicate), duplicate: true });
+        return;
+      }
+      if (duplicate) {
+        throw new HttpError(
+          409,
+          "IDEMPOTENCY_KEY_REUSED",
+          "Esta chave ja foi usada para outro conteudo de pedido.",
+        );
+      }
+      throw error;
+    }
+  },
+);

@@ -37,6 +37,17 @@ Para configurar a API, copie `apps/api/.env.example` para `apps/api/.env`. Arqui
 - Guardar configuracao local em variaveis de ambiente; nao incluir segredos no codigo ou no Git.
 - Fazer commits pequenos, com mensagens que descrevam a mudanca, e revisar alteracoes antes de integrar.
 
+## Banco de dados e API (Etapa 2)
+
+- Configure MongoDB e `MONGODB_URI` em `apps/api/.env`; o exemplo local escuta apenas em `127.0.0.1`; nao versione o arquivo `.env`.
+- `SESSION_SECRET` deve ser aleatorio e ter pelo menos 32 caracteres. Em producao, o cookie de sessao usa `Secure` e `HttpOnly`.
+- `npm run db:setup` conecta ao MongoDB e cria/verifica os indices dos modelos.
+- `npm run db:seed` exige `SEED_RESTAURANT_SLUG`, `SEED_EMAIL` e `SEED_PASSWORD`; os dados inseridos sao ficticios.
+
+As colecoes MongoDB armazenam restaurantes, usuarios, sessoes, categorias, produtos, mesas, pedidos e sequencias. Itens e historico de status ficam embutidos no documento do pedido para persistencia atomica do snapshot; indices unicos protegem slugs, nomes por restaurante e chaves de idempotencia. Precos sao inteiros em centavos. O servidor deriva o restaurante da sessao autenticada nas rotas administrativas; para criar pedido publico, deriva-o da mesa e valida produtos, categorias e precos no banco. A chave `Idempotency-Key` evita gravacao duplicada e a reutilizacao com conteudo diferente e rejeitada.
+
+O status `/health` indica que o processo esta ativo; `/ready` consulta o banco e indica se a API esta pronta para atender operacoes.
+
 ## Git
 
 O diretorio raiz deve ser inicializado como repositorio Git. Antes de registrar alteracoes, confira `git status` e revise os arquivos staged. Nunca adicione arquivos `.env`, dependencias instaladas ou builds gerados.
