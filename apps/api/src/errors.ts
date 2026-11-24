@@ -25,7 +25,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
     response.status(400).json({
       error: {
         code: "VALIDATION_ERROR",
-        message: "Os dados enviados sao invalidos.",
+        message: "Os dados enviados são inválidos.",
         details: error.issues.map(({ path, message }) => ({
           field: path.join("."),
           message,
@@ -37,14 +37,14 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
 
   if (error instanceof mongoose.Error.CastError) {
     response.status(400).json({
-      error: { code: "INVALID_ID", message: "Identificador invalido." },
+      error: { code: "INVALID_ID", message: "Identificador inválido." },
     });
     return;
   }
 
   if (error instanceof mongoose.Error.ValidationError) {
     response.status(400).json({
-      error: { code: "VALIDATION_ERROR", message: "Os dados enviados sao invalidos." },
+      error: { code: "VALIDATION_ERROR", message: "Os dados enviados são inválidos." },
     });
     return;
   }
@@ -52,7 +52,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   if (error instanceof mongoose.mongo.MongoServerError) {
     if (error.code === 11000) {
       response.status(409).json({
-        error: { code: "CONFLICT", message: "Ja existe um registro com esses dados." },
+        error: { code: "CONFLICT", message: "Já existe um registro com esses dados." },
       });
       return;
     }
@@ -60,7 +60,7 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
 
   if (error instanceof mongoose.Error.MongooseServerSelectionError) {
     response.status(503).json({
-      error: { code: "DATABASE_UNAVAILABLE", message: "Banco de dados indisponivel." },
+      error: { code: "DATABASE_UNAVAILABLE", message: "Banco de dados indisponível." },
     });
     return;
   }

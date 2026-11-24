@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createOrderSchema,
+  dashboardQuerySchema,
   productSchema,
+  publicMenuParamsSchema,
   registerSchema,
+  restaurantSettingsSchema,
+  trackingParamsSchema,
 } from "../dist/validation.js";
 
 test("restaurant registration normalizes email and accepts a valid public slug", () => {
@@ -33,20 +37,20 @@ test("registration rejects malformed slugs and short passwords", () => {
   assert.equal(result.success, false);
 });
 
-test("order validation requires distinct product IDs and bounded quantities", () => {
+test("order validation supports notes on separate lines and bounds quantities", () => {
   const repeatedProduct = createOrderSchema.safeParse({
-    tableId: "00000000-0000-4000-8000-000000000001",
+    tableId: "000000000000000000000001",
     items: [
-      { productId: "00000000-0000-4000-8000-000000000002", quantity: 1 },
-      { productId: "00000000-0000-4000-8000-000000000002", quantity: 2 },
+      { productId: "0123456789abcdef01234567", quantity: 1, note: "Sem cebola" },
+      { productId: "0123456789abcdef01234567", quantity: 2, note: "Com cebola" },
     ],
   });
   const excessiveQuantity = createOrderSchema.safeParse({
-    tableId: "00000000-0000-4000-8000-000000000001",
-    items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 100 }],
+    tableId: "0123456789abcdef01234567",
+    items: [{ productId: "abcdefabcdefabcdefabcdef", quantity: 100 }],
   });
 
-  assert.equal(repeatedProduct.success, false);
+  assert.equal(repeatedProduct.success, true);
   assert.equal(excessiveQuantity.success, false);
 });
 
@@ -64,4 +68,51 @@ test("product prices must be non-negative integer cents", () => {
 
   assert.equal(valid.success, true);
   assert.equal(invalid.success, false);
+});
+
+test("restaurant settings accept nullable public details and reject invalid URLs", () => {
+  const valid = restaurantSettingsSchema.safeParse({
+    name: "MenuGo Demo",
+    logoUrl: null,
+    email: null,
+    receivingOrders: false,
+    menuMessage: "Bem-vindo!",
+  });
+  const invalid = restaurantSettingsSchema.safeParse({
+    name: "MenuGo Demo",
+    logoUrl: "not-a-url",
+  });
+  const invalidEstimate = restaurantSettingsSchema.safeParse({
+    name: "MenuGo Demo",
+    estimatedPreparationMinutes: 181,
+  });
+
+  assert.equal(valid.success, true);
+  assert.equal(invalid.success, false);
+  assert.equal(invalidEstimate.success, false);
+});
+
+test("dashboard accepts an ISO date filter and rejects malformed dates", () => {
+  assert.equal(dashboardQuerySchema.safeParse({ date: "2026-11-12" }).success, true);
+  assert.equal(dashboardQuerySchema.safeParse({ date: "12/11/2026" }).success, false);
+});
+
+test("public menu and tracking routes validate their identifiers", () => {
+  assert.equal(
+    publicMenuParamsSchema.safeParse({
+      slug: "menu-go",
+      tableId: "0123456789abcdef01234567",
+    }).success,
+    true,
+  );
+  assert.equal(
+    trackingParamsSchema.safeParse({
+      trackingToken: "a0b1c2d3-e4f5-4a6b-8c9d-0e1f2a3b4c5d",
+    }).success,
+    true,
+  );
+  assert.equal(
+    trackingParamsSchema.safeParse({ trackingToken: "short" }).success,
+    false,
+  );
 });

@@ -98,11 +98,11 @@ authRouter.post("/logout", async (request, response) => {
 authRouter.get("/me", requireAuth, async (request, response) => {
   const auth = request.auth!;
   if (!Types.ObjectId.isValid(auth.restaurantId)) {
-    throw new HttpError(401, "INVALID_SESSION", "Sua sessao e invalida.");
+    throw new HttpError(401, "INVALID_SESSION", "Sua sessão é inválida.");
   }
   const restaurant = await RestaurantModel.findById(auth.restaurantId).select("name slug");
   if (!restaurant) {
-    throw new HttpError(401, "INVALID_SESSION", "Seu estabelecimento nao foi encontrado.");
+    throw new HttpError(401, "INVALID_SESSION", "Seu estabelecimento não foi encontrado.");
   }
   response.json({
     data: {

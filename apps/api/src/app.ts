@@ -1,16 +1,34 @@
 import cookieParser from "cookie-parser";
 import express from "express";
+import helmet from "helmet";
 import { authRouter } from "./routes/auth.js";
 import { categoriesRouter } from "./routes/categories.js";
 import { ordersRouter } from "./routes/orders.js";
 import { productsRouter } from "./routes/products.js";
 import { tablesRouter } from "./routes/tables.js";
+import { restaurantRouter } from "./routes/restaurant.js";
+import { dashboardRouter } from "./routes/dashboard.js";
+import { kitchenRouter } from "./routes/kitchen.js";
+import { publicMenuRouter } from "./routes/public-menu.js";
 import { errorHandler, HttpError } from "./errors.js";
 import { isDatabaseReady } from "./database.js";
 
 export const app = express();
 
 app.disable("x-powered-by");
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        imgSrc: ["'self'", "data:", "https:"],
+      },
+    },
+    hsts:
+      process.env.NODE_ENV === "production"
+        ? { maxAge: 31_536_000, includeSubDomains: true }
+        : false,
+  }),
+);
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
@@ -21,7 +39,7 @@ app.get("/health", (_request, response) => {
 app.get("/ready", async (_request, response) => {
   if (!isDatabaseReady()) {
     response.status(503).json({
-      error: { code: "DATABASE_UNAVAILABLE", message: "Banco de dados indisponivel." },
+      error: { code: "DATABASE_UNAVAILABLE", message: "Banco de dados indisponível." },
     });
     return;
   }
@@ -32,10 +50,14 @@ app.use("/api/auth", authRouter);
 app.use("/api/categories", categoriesRouter);
 app.use("/api/products", productsRouter);
 app.use("/api/tables", tablesRouter);
+app.use("/api/restaurant", restaurantRouter);
+app.use("/api/dashboard", dashboardRouter);
+app.use("/api/kitchen", kitchenRouter);
+app.use("/api/public/menu", publicMenuRouter);
 app.use("/api/public/orders", ordersRouter);
 
 app.use((_request, _response, next) => {
-  next(new HttpError(404, "ROUTE_NOT_FOUND", "Rota nao encontrada."));
+  next(new HttpError(404, "ROUTE_NOT_FOUND", "Rota não encontrada."));
 });
 
 app.use(
@@ -52,7 +74,7 @@ app.use(
       error.type === "entity.parse.failed"
     ) {
       response.status(400).json({
-        error: { code: "INVALID_JSON", message: "O corpo da requisicao nao contem JSON valido." },
+        error: { code: "INVALID_JSON", message: "O corpo da requisição não contém JSON válido." },
       });
       return;
     }

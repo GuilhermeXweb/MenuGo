@@ -45,6 +45,8 @@ const restaurantSchema = new Schema(
     phone: { type: String, maxlength: 30 },
     email: { type: String, maxlength: 254 },
     receivingOrders: { type: Boolean, default: true },
+    menuMessage: { type: String, maxlength: 500, default: "" },
+    estimatedPreparationMinutes: { type: Number, min: 1, max: 180, default: null },
   },
   commonOptions,
 );
@@ -94,19 +96,36 @@ const productSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 120 },
     description: { type: String, maxlength: 1000 },
     priceCents: { type: Number, required: true, min: 0, max: 100_000_000 },
+    sortOrder: { type: Number, default: 0, min: 0, max: 10000 },
     imageUrl: { type: String, maxlength: 2048 },
     active: { type: Boolean, default: true },
     available: { type: Boolean, default: true },
   },
   commonOptions,
 );
-productSchema.index({ restaurantId: 1, categoryId: 1, active: 1, available: 1 });
+productSchema.index({ restaurantId: 1, categoryId: 1, active: 1, available: 1, sortOrder: 1 });
 
 const diningTableSchema = new Schema(
   {
     restaurantId: { type: Schema.Types.ObjectId, ref: "Restaurant", required: true },
     name: { type: String, required: true, trim: true, maxlength: 40 },
     active: { type: Boolean, default: true },
+    accountClosedAt: { type: Date, default: null },
+    accountClosures: {
+      type: [
+        new Schema(
+          {
+            closedAt: { type: Date, required: true },
+            closedById: { type: Schema.Types.ObjectId, ref: "User", required: true },
+            closedByName: { type: String, required: true, maxlength: 100 },
+            orderCount: { type: Number, required: true, min: 0 },
+            totalCents: { type: Number, required: true, min: 0 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   commonOptions,
 );
@@ -128,6 +147,7 @@ const orderStatusHistorySchema = new Schema(
   {
     status: { type: String, enum: Object.values(OrderStatus), required: true },
     actorId: { type: Schema.Types.ObjectId, ref: "User" },
+    actorName: { type: String, maxlength: 100 },
     reason: { type: String, maxlength: 500 },
     createdAt: { type: Date, default: Date.now },
   },
@@ -149,6 +169,7 @@ const orderSchema = new Schema(
       default: OrderStatus.RECEIVED,
     },
     totalCents: { type: Number, required: true, min: 0 },
+    estimatedPreparationMinutes: { type: Number, min: 1, max: 180, default: null },
     items: { type: [orderItemSchema], required: true },
     statusHistory: { type: [orderStatusHistorySchema], required: true },
   },
@@ -156,6 +177,7 @@ const orderSchema = new Schema(
 );
 orderSchema.index({ restaurantId: 1, idempotencyKey: 1 }, { unique: true });
 orderSchema.index({ restaurantId: 1, createdAt: -1 });
+orderSchema.index({ restaurantId: 1, status: 1, createdAt: 1 });
 orderSchema.index({ tableId: 1, createdAt: -1 });
 orderSchema.index({ trackingToken: 1 }, { unique: true });
 orderSchema.index({ restaurantId: 1, publicNumber: 1 }, { unique: true });

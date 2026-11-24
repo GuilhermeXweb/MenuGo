@@ -107,7 +107,7 @@ export async function requireAuth(
         audience: "menugo-client",
       }) as JwtPayload;
     } catch {
-      throw new HttpError(401, "INVALID_SESSION", "Sua sessao expirou. Entre novamente.");
+      throw new HttpError(401, "INVALID_SESSION", "Sua sessão expirou. Entre novamente.");
     }
 
     if (
@@ -116,7 +116,7 @@ export async function requireAuth(
       !Types.ObjectId.isValid(payload.sid) ||
       !Types.ObjectId.isValid(payload.sub)
     ) {
-      throw new HttpError(401, "INVALID_SESSION", "Sua sessao e invalida.");
+      throw new HttpError(401, "INVALID_SESSION", "Sua sessão é inválida.");
     }
 
     const session = await UserSessionModel.findOne({
@@ -125,7 +125,7 @@ export async function requireAuth(
       expiresAt: { $gt: new Date() },
     });
     if (!session) {
-      throw new HttpError(401, "INVALID_SESSION", "Sua sessao expirou. Entre novamente.");
+      throw new HttpError(401, "INVALID_SESSION", "Sua sessão expirou. Entre novamente.");
     }
 
     const user = await UserModel.findOne({
@@ -133,7 +133,7 @@ export async function requireAuth(
       active: true,
     }).select("restaurantId name email role");
     if (!user || !user.restaurantId) {
-      throw new HttpError(401, "INVALID_SESSION", "Sua sessao expirou. Entre novamente.");
+      throw new HttpError(401, "INVALID_SESSION", "Sua sessão expirou. Entre novamente.");
     }
 
     request.auth = {
@@ -156,7 +156,7 @@ export function requireRoles(...roles: UserRoleType[]) {
       return;
     }
     if (!roles.includes(request.auth.role)) {
-      next(new HttpError(403, "FORBIDDEN", "Voce nao tem permissao para esta operacao."));
+      next(new HttpError(403, "FORBIDDEN", "Você não tem permissão para esta operação."));
       return;
     }
     next();

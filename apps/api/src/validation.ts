@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-const mongoIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Identificador invalido.");
+const mongoIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "Identificador inválido.");
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
 const slugSchema = z
   .string()
   .trim()
   .min(3)
   .max(48)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use letras minusculas, numeros e hifens.");
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use letras minúsculas, números e hífens.");
 
 export const registerSchema = z.object({
   restaurantName: z.string().trim().min(2).max(100),
@@ -35,6 +35,7 @@ export const productSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(1000).nullable().optional(),
   priceCents: z.number().int().min(0).max(100_000_000),
+  sortOrder: z.number().int().min(0).max(10000).optional(),
   imageUrl: z.string().url().max(2048).nullable().optional(),
   active: z.boolean().optional(),
   available: z.boolean().optional(),
@@ -45,6 +46,86 @@ export const tableSchema = z.object({
   active: z.boolean().optional(),
 });
 
+export const restaurantSettingsSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(2000).nullable().optional(),
+  logoUrl: z.string().trim().url().max(2048).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  email: emailSchema.nullable().optional(),
+  receivingOrders: z.boolean().optional(),
+  menuMessage: z.string().trim().max(500).nullable().optional(),
+  estimatedPreparationMinutes: z.number().int().min(1).max(180).nullable().optional(),
+});
+
+export const reorderCategoriesSchema = z.object({
+  ids: z.array(mongoIdSchema).min(1).max(200),
+}).superRefine(({ ids }, context) => {
+  if (new Set(ids).size !== ids.length) {
+    context.addIssue({ code: "custom", path: ["ids"], message: "A lista não pode conter categorias repetidas." });
+  }
+});
+
+export const reorderProductsSchema = z.object({
+  categoryId: mongoIdSchema,
+  ids: z.array(mongoIdSchema).min(1).max(500),
+}).superRefine(({ ids }, context) => {
+  if (new Set(ids).size !== ids.length) {
+    context.addIssue({ code: "custom", path: ["ids"], message: "A lista não pode conter produtos repetidos." });
+  }
+});
+
+export const dashboardQuerySchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
+
+export const ordersExportQuerySchema = dashboardQuerySchema.extend({
+  status: z.enum(["RECEIVED", "PREPARING", "READY", "DELIVERED", "CANCELLED"]).optional(),
+});
+
+export const kitchenOrdersQuerySchema = z.object({
+  status: z
+    .enum(["active", "all", "RECEIVED", "PREPARING", "READY", "DELIVERED", "CANCELLED"])
+    .optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
+
+export const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(["PREPARING", "READY", "DELIVERED", "CANCELLED"]),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .superRefine((input, context) => {
+    if (input.status === "CANCELLED" && !input.reason) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "Informe o motivo do cancelamento.",
+      });
+    }
+    if (input.status !== "CANCELLED" && input.reason !== undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["reason"],
+        message: "O motivo só pode ser informado ao cancelar um pedido.",
+      });
+    }
+  });
+
+export const publicMenuParamsSchema = z.object({
+  slug: slugSchema,
+  tableId: mongoIdSchema,
+});
+
+export const trackingParamsSchema = z.object({
+  trackingToken: z.string().uuid(),
+});
+
 export const createOrderSchema = z.object({
   tableId: mongoIdSchema,
   items: z
@@ -53,14 +134,11 @@ export const createOrderSchema = z.object({
         productId: mongoIdSchema,
         quantity: z.number().int().min(1).max(99),
         note: z.string().trim().max(300).optional(),
+        expectedPriceCents: z.number().int().min(0).max(100_000_000).optional(),
       }),
     )
     .min(1)
-    .max(50)
-    .refine(
-      (items) => new Set(items.map((item) => item.productId)).size === items.length,
-      "Envie cada produto uma vez e informe a quantidade desejada.",
-    ),
+    .max(50),
 });
 
 export const uuidParamSchema = z.object({ id: mongoIdSchema });
