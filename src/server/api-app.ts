@@ -35,6 +35,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   if (body !== undefined) {
     headers["content-type"] = headers["content-type"] ?? "application/json";
     headers["content-length"] = String(body.length);
+    headers["x-menugo-json-body"] = body.toString("base64");
     delete headers["transfer-encoding"];
   }
   const event: ApiEvent = {

@@ -20,6 +20,19 @@ app.disable("x-powered-by");
 // express-rate-limit leia corretamente o IP encaminhado no X-Forwarded-For.
 app.set("trust proxy", 1);
 app.use((request, response, next) => {
+  const encodedBody = request.headers["x-menugo-json-body"];
+  if (typeof encodedBody === "string") {
+    try {
+      request.body = JSON.parse(Buffer.from(encodedBody, "base64").toString("utf8"));
+      next();
+    } catch {
+      response.status(400).json({
+        error: { code: "INVALID_JSON", message: "O corpo da requisição não contém JSON válido." },
+      });
+    }
+    return;
+  }
+
   if (!Buffer.isBuffer(request.body)) {
     next();
     return;
