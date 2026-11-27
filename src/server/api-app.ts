@@ -5,7 +5,7 @@ type ApiEvent = {
   path: string;
   rawPath: string;
   headers: Record<string, string>;
-  body: string | undefined;
+  body: string | Buffer | undefined;
   isBase64Encoded: boolean;
   requestContext: {
     identity: {
@@ -29,12 +29,12 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   await connectDatabase();
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
-    : Buffer.from(await request.arrayBuffer()).toString("utf8");
+    : Buffer.from(await request.arrayBuffer());
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   if (body !== undefined) {
     headers["content-type"] = headers["content-type"] ?? "application/json";
-    headers["content-length"] = String(Buffer.byteLength(body, "utf8"));
+    headers["content-length"] = String(body.length);
     delete headers["transfer-encoding"];
   }
   const event: ApiEvent = {
