@@ -7,6 +7,11 @@ type ApiEvent = {
   headers: Record<string, string>;
   body: string | undefined;
   isBase64Encoded: boolean;
+  requestContext: {
+    identity: {
+      sourceIp: string;
+    };
+  };
 };
 
 type ApiResult = {
@@ -26,6 +31,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
     ? undefined
     : Buffer.from(await request.arrayBuffer()).toString("base64");
   const headers = Object.fromEntries(request.headers.entries());
+  const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   const event: ApiEvent = {
     httpMethod: request.method,
     path,
@@ -33,6 +39,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
     headers,
     body,
     isBase64Encoded: body !== undefined,
+    requestContext: { identity: { sourceIp } },
   };
 
   const handler = serverless(app, { requestId: false });
