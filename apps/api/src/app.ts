@@ -16,6 +16,9 @@ import { isDatabaseReady } from "./database.js";
 export const app = express();
 
 app.disable("x-powered-by");
+// A aplicação roda atrás do proxy da Vercel. Isso permite que o
+// express-rate-limit leia corretamente o IP encaminhado no X-Forwarded-For.
+app.set("trust proxy", 1);
 app.use(
   helmet({
     contentSecurityPolicy: {
