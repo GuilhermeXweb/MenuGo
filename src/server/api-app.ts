@@ -29,7 +29,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   await connectDatabase();
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
-    : Buffer.from(await request.arrayBuffer());
+    : Buffer.from(await request.text(), "utf8");
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   if (body !== undefined) {
