@@ -19,6 +19,21 @@ app.disable("x-powered-by");
 // A aplicação roda atrás do proxy da Vercel. Isso permite que o
 // express-rate-limit leia corretamente o IP encaminhado no X-Forwarded-For.
 app.set("trust proxy", 1);
+app.use((request, response, next) => {
+  if (!Buffer.isBuffer(request.body)) {
+    next();
+    return;
+  }
+
+  try {
+    request.body = JSON.parse(request.body.toString("utf8"));
+    next();
+  } catch {
+    response.status(400).json({
+      error: { code: "INVALID_JSON", message: "O corpo da requisição não contém JSON válido." },
+    });
+  }
+});
 app.use(
   helmet({
     contentSecurityPolicy: {
