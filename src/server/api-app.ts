@@ -32,6 +32,10 @@ export async function handleApiRequest(request: Request, path: string): Promise<
     : Buffer.from(await request.arrayBuffer()).toString("utf8");
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
+  if (body !== undefined) {
+    headers["content-length"] = String(Buffer.byteLength(body, "utf8"));
+    delete headers["transfer-encoding"];
+  }
   const event: ApiEvent = {
     httpMethod: request.method,
     path,
