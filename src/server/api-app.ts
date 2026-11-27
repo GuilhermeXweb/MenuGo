@@ -23,12 +23,13 @@ type ApiResult = {
 };
 
 export async function handleApiRequest(request: Request, path: string): Promise<Response> {
-  // Importação tardia mantém a UI client-only separada da camada Node/Mongoose.
-  const { app } = await import("../../apps/api/src/app");
-  const { connectDatabase } = await import("../../apps/api/src/database");
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
     : Buffer.from(await request.text(), "utf8");
+
+  // Importação tardia mantém a UI client-only separada da camada Node/Mongoose.
+  const { app } = await import("../../apps/api/src/app");
+  const { connectDatabase } = await import("../../apps/api/src/database");
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   if (body !== undefined) {
