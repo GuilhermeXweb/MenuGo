@@ -29,7 +29,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   await connectDatabase();
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
-    : Buffer.from(await request.arrayBuffer()).toString("base64");
+    : Buffer.from(await request.arrayBuffer()).toString("utf8");
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   const event: ApiEvent = {
@@ -38,7 +38,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
     rawPath: path,
     headers,
     body,
-    isBase64Encoded: body !== undefined,
+    isBase64Encoded: false,
     requestContext: { identity: { sourceIp } },
   };
 
