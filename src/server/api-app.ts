@@ -26,7 +26,6 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   // Importação tardia mantém a UI client-only separada da camada Node/Mongoose.
   const { app } = await import("../../apps/api/src/app");
   const { connectDatabase } = await import("../../apps/api/src/database");
-  await connectDatabase();
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
     : Buffer.from(await request.text(), "utf8");
@@ -47,6 +46,8 @@ export async function handleApiRequest(request: Request, path: string): Promise<
     isBase64Encoded: false,
     requestContext: { identity: { sourceIp } },
   };
+
+  await connectDatabase();
 
   const handler = serverless(app, { requestId: false });
   const result = await handler(event as never, {} as never) as ApiResult;
