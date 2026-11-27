@@ -33,6 +33,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
   if (body !== undefined) {
+    headers["content-type"] = headers["content-type"] ?? "application/json";
     headers["content-length"] = String(Buffer.byteLength(body, "utf8"));
     delete headers["transfer-encoding"];
   }
