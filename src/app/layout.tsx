@@ -3,6 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MenuGo",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icons/menugo-192.svg" },
   description: "Operação de restaurantes, cardápio digital e pedidos pelo QR Code.",
 };
 
