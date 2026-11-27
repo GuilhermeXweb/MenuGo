@@ -7,10 +7,6 @@ type RouteContext = { params: Promise<{ path: string[] }> };
 
 async function route(request: Request, context: RouteContext) {
   const { path } = await context.params;
-  if (path.join("/") === "debug-catchall") {
-    const body = await request.text();
-    return Response.json({ length: body.length, body });
-  }
   const url = new URL(request.url);
   return handleApiRequest(request, `${url.pathname}${url.search}`);
 }
