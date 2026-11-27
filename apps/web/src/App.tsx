@@ -2461,7 +2461,7 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
   }
 
   function tableUrl(table: DiningTable) {
-    const configuredOrigin = import.meta.env.VITE_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
+    const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
     const appOrigin = configuredOrigin || window.location.origin;
     return `${appOrigin}/#/menu/${encodeURIComponent(restaurantSlug)}/${table.id}`;
   }

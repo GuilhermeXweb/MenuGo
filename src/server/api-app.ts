@@ -1,0 +1,53 @@
+import serverless from "serverless-http";
+
+type ApiEvent = {
+  httpMethod: string;
+  path: string;
+  rawPath: string;
+  headers: Record<string, string>;
+  body: string | undefined;
+  isBase64Encoded: boolean;
+};
+
+type ApiResult = {
+  statusCode: number;
+  headers?: Record<string, string | string[]>;
+  multiValueHeaders?: Record<string, string[]>;
+  body?: string;
+  isBase64Encoded?: boolean;
+};
+
+export async function handleApiRequest(request: Request, path: string): Promise<Response> {
+  // Importação tardia mantém a UI client-only separada da camada Node/Mongoose.
+  const { app } = await import("../../apps/api/src/app");
+  const { connectDatabase } = await import("../../apps/api/src/database");
+  await connectDatabase();
+  const body = request.method === "GET" || request.method === "HEAD"
+    ? undefined
+    : Buffer.from(await request.arrayBuffer()).toString("base64");
+  const headers = Object.fromEntries(request.headers.entries());
+  const event: ApiEvent = {
+    httpMethod: request.method,
+    path,
+    rawPath: path,
+    headers,
+    body,
+    isBase64Encoded: body !== undefined,
+  };
+
+  const handler = serverless(app, { requestId: false });
+  const result = await handler(event as never, {} as never) as ApiResult;
+  const responseHeaders = new Headers();
+  for (const [name, value] of Object.entries(result.headers ?? {})) {
+    if (Array.isArray(value)) value.forEach((item) => responseHeaders.append(name, item));
+    else responseHeaders.set(name, value);
+  }
+  for (const [name, values] of Object.entries(result.multiValueHeaders ?? {})) {
+    values.forEach((value) => responseHeaders.append(name, value));
+  }
+
+  const responseBody = result.isBase64Encoded && result.body
+    ? Buffer.from(result.body, "base64")
+    : result.body;
+  return new Response(responseBody, { status: result.statusCode, headers: responseHeaders });
+}

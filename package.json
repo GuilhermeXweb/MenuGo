@@ -2,20 +2,41 @@
   "name": "menugo",
   "version": "0.1.0",
   "private": true,
-  "workspaces": [
-    "apps/*"
-  ],
   "scripts": {
-    "dev": "concurrently -k -n web,api -c cyan,green \"npm run dev --workspace @menugo/web\" \"npm run dev --workspace @menugo/api\"",
-    "dev:web": "npm run dev --workspace @menugo/web",
-    "dev:api": "npm run dev --workspace @menugo/api",
-    "build": "npm run build --workspaces",
-    "typecheck": "npm run typecheck --workspaces",
-    "test:api": "npm test --workspace @menugo/api",
-    "db:setup": "npm run db:setup --workspace @menugo/api",
-    "db:seed": "npm run db:seed --workspace @menugo/api"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:api",
+    "test:api": "npm test --prefix apps/api",
+    "db:setup": "npm run db:setup --prefix apps/api",
+    "db:seed": "npm run db:seed --prefix apps/api"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "@tailwindcss/postcss": "^4.1.11",
+    "@types/node": "^24.0.10",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.7",
+    "next": "^15.5.2",
+    "postcss": "^8.5.6",
+    "typescript": "~5.8.3"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.12.1",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "serverless-http": "^3.2.0",
+    "zod": "^4.6.7"
   }
 }

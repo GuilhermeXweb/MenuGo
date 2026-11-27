@@ -1,5 +1,33 @@
 # MenuGo
 
+## Arquitetura full-stack
+
+O MenuGo roda como uma única aplicação Next.js com App Router. A interface
+existente foi reaproveitada em `apps/web/src/App.tsx` durante a migração
+incremental, enquanto os endpoints são atendidos pelo próprio processo Next
+em `src/app/api/[...path]`. A camada de dados continua usando MongoDB Atlas,
+Mongoose, Zod e os modelos existentes; o `apps/api` não precisa ser iniciado
+como servidor independente.
+
+Para iniciar o projeto:
+
+```bash
+npm install
+npm run dev
+```
+
+O build de produção é único:
+
+```bash
+npm run build
+npm start
+```
+
+Configure `MONGODB_URI` e `SESSION_SECRET` no `.env.local` a partir de
+`.env.example`. Na Vercel, use as mesmas variáveis no ambiente do projeto.
+Defina também `NEXT_PUBLIC_APP_URL` com o domínio público para que os QR Codes
+gerados apontem para a URL correta.
+
 Sistema web para operação de restaurantes, com painel administrativo, cardápio digital por mesa, pedidos pelo QR Code e acompanhamento do preparo pelo cliente.
 
 ## Visão geral
