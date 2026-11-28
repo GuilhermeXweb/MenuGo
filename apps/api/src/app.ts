@@ -33,7 +33,7 @@ app.use((request, response, next) => {
     return;
   }
 
-  if (!Buffer.isBuffer(request.body)) {
+  if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
     next();
     return;
   }
