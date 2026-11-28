@@ -22,8 +22,13 @@ app.set("trust proxy", 1);
 app.use((request, response, next) => {
   const encodedBody = request.headers["x-menugo-json-body"];
   if (typeof encodedBody === "string") {
+    const jsonBody = Buffer.from(encodedBody, "base64").toString("utf8").trim();
+    if (jsonBody.length === 0) {
+      next();
+      return;
+    }
     try {
-      request.body = JSON.parse(Buffer.from(encodedBody, "base64").toString("utf8"));
+      request.body = JSON.parse(jsonBody);
       next();
     } catch {
       response.status(400).json({
