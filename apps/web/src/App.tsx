@@ -2367,6 +2367,7 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const deletingTable = useRef(false);
 
   async function loadTables() {
     setTables(await apiRequest<DiningTable[]>("/api/tables"));
@@ -2423,18 +2424,24 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
   }
 
   async function deleteTable() {
-    if (!tableToDelete) return;
+    if (!tableToDelete || deletingTable.current) return;
+    deletingTable.current = true;
     setBusy(true);
     setError("");
     setSuccess("");
     try {
       await apiRequest<void>(`/api/tables/${tableToDelete.id}`, { method: "DELETE" });
       setTableToDelete(null);
-      await loadTables();
-      setSuccess("Mesa apagada.");
+      setSuccess("A mesa foi apagada com sucesso.");
+      try {
+        await loadTables();
+      } catch {
+        setSuccess("A mesa foi apagada com sucesso, mas não foi possível atualizar a lista. Recarregue a página.");
+      }
     } catch (deleteError) {
       setError(getErrorMessage(deleteError));
     } finally {
+      deletingTable.current = false;
       setBusy(false);
     }
   }
