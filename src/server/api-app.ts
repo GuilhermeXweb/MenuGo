@@ -5,6 +5,7 @@ type ApiEvent = {
   path: string;
   rawPath: string;
   headers: Record<string, string>;
+  queryStringParameters: Record<string, string> | null;
   body: string | Buffer | undefined;
   isBase64Encoded: boolean;
   requestContext: {
@@ -23,6 +24,7 @@ type ApiResult = {
 };
 
 export async function handleApiRequest(request: Request, path: string): Promise<Response> {
+  const requestUrl = new URL(path, "http://menugo.local");
   const body = request.method === "GET" || request.method === "HEAD"
     ? undefined
     : Buffer.from(await request.text(), "utf8");
@@ -40,9 +42,10 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   }
   const event: ApiEvent = {
     httpMethod: request.method,
-    path,
-    rawPath: path,
+    path: requestUrl.pathname,
+    rawPath: requestUrl.pathname,
     headers,
+    queryStringParameters: Object.fromEntries(requestUrl.searchParams.entries()),
     body,
     isBase64Encoded: false,
     requestContext: { identity: { sourceIp } },
