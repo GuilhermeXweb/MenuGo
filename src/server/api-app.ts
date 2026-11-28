@@ -64,5 +64,9 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   const responseBody = result.isBase64Encoded && result.body
     ? Buffer.from(result.body, "base64")
     : result.body;
-  return new Response(responseBody, { status: result.statusCode, headers: responseHeaders });
+  const bodylessStatus = [204, 205, 304].includes(result.statusCode);
+  return new Response(bodylessStatus ? null : responseBody, {
+    status: result.statusCode,
+    headers: responseHeaders,
+  });
 }
