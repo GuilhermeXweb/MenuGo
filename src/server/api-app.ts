@@ -32,7 +32,7 @@ export async function handleApiRequest(request: Request, path: string): Promise<
   const { connectDatabase } = await import("../../apps/api/src/database");
   const headers = Object.fromEntries(request.headers.entries());
   const sourceIp = headers["x-real-ip"] ?? headers["x-forwarded-for"]?.split(",", 1)[0]?.trim() ?? "127.0.0.1";
-  if (body !== undefined) {
+  if (body !== undefined && body.length > 0) {
     headers["content-type"] = headers["content-type"] ?? "application/json";
     headers["content-length"] = String(body.length);
     headers["x-menugo-json-body"] = body.toString("base64");
