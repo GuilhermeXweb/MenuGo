@@ -104,7 +104,7 @@ tablesRouter.get(
             return {
               id: order.id,
               publicNumber: order.publicNumber,
-              tableName: member.name,
+              tableName: group.find((table) => table.id === order.tableId.toString())?.name ?? group[0].name,
               status: order.status,
               totalCents: order.totalCents,
               createdAt: createdAt.toISOString(),
