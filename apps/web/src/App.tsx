@@ -2636,6 +2636,7 @@ function AccountsPage() {
   const [loading, setLoading] = useState(true);
   const [busyTableId, setBusyTableId] = useState("");
   const [merging, setMerging] = useState(false);
+  const [pendingMergeRequest, setPendingMergeRequest] = useState<TableMergeRequest | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -2705,7 +2706,6 @@ function AccountsPage() {
   }
 
   async function approveMergeRequest(request: TableMergeRequest) {
-    if (!window.confirm(`Juntar ${request.sourceTableName} + ${request.targetTableName} em uma única comanda?`)) return;
     setMerging(true);
     setError("");
     setSuccess("");
@@ -2713,6 +2713,7 @@ function AccountsPage() {
       await apiRequest(`/api/tables/merge-requests/${request.id}/approve`, { method: "POST" });
       await loadAccounts();
       setSuccess(`Mesas ${request.sourceTableName} + ${request.targetTableName} juntadas em uma única comanda.`);
+      setPendingMergeRequest(null);
     } catch (approveError) {
       setError(getErrorMessage(approveError));
     } finally {
@@ -2747,13 +2748,28 @@ function AccountsPage() {
                   <p className="font-medium">{request.sourceTableName} + {request.targetTableName}</p>
                   <p className="mt-1 text-xs text-white/40">Solicitada em {formatDateTime(request.createdAt)}</p>
                 </div>
-                <Button type="button" disabled={merging} onClick={() => void approveMergeRequest(request)}>
+                <Button type="button" disabled={merging} onClick={() => setPendingMergeRequest(request)}>
                   {merging ? "Salvando..." : "Confirmar junção"}
                 </Button>
               </div>
             ))}
           </div>
         </section>
+      )}
+      {pendingMergeRequest && (
+        <ConfirmationDialog
+          title="Confirmar junção das mesas?"
+          eyebrow="Confirmar junção"
+          itemName={`${pendingMergeRequest.sourceTableName} + ${pendingMergeRequest.targetTableName}`}
+          description="Os pedidos das duas mesas passarão a fazer parte da mesma comanda. Essa ação será aplicada para o atendimento atual."
+          confirmLabel="Confirmar junção"
+          busyLabel="Juntando mesas..."
+          tone="warning"
+          busy={merging}
+          error={error}
+          onCancel={() => setPendingMergeRequest(null)}
+          onConfirm={() => void approveMergeRequest(pendingMergeRequest)}
+        />
       )}
       {loading ? (
         <LoadingPanel label="Buscando comandas..." />
