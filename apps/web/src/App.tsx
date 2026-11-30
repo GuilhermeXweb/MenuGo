@@ -1100,8 +1100,10 @@ function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
           <article key={card.label} className="panel metric-card">
-            <div className={`metric-badge metric-${card.tone}`} aria-hidden="true" />
-            <p className="mt-5 text-sm text-white/45">{card.label}</p>
+            <div className="metric-label flex items-center gap-2">
+              <span className={`metric-badge metric-${card.tone}`} aria-hidden="true" />
+              <p className="text-sm text-white/45">{card.label}</p>
+            </div>
             <p className="mt-2 text-3xl font-semibold tracking-tight text-white">
               {loading ? "—" : card.value}
             </p>
@@ -1748,6 +1750,8 @@ function CategoriesPage() {
   const [editName, setEditName] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
+  const [pendingMergeTables, setPendingMergeTables] = useState<DiningTable[] | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
@@ -2575,6 +2579,27 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
     }
   }
 
+  async function mergeTables() {
+    if (!pendingMergeTables || pendingMergeTables.length < 2) return;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      await apiRequest("/api/tables/merge", {
+        method: "POST",
+        body: jsonBody({ tableIds: pendingMergeTables.map((table) => table.id) }),
+      });
+      setPendingMergeTables(null);
+      setSelectedTableIds([]);
+      await loadTables();
+      setSuccess(`Mesas ${pendingMergeTables.map((table) => table.name).join(" + ")} juntadas em uma única comanda.`);
+    } catch (mergeError) {
+      setError(getErrorMessage(mergeError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function tableUrl(table: DiningTable) {
     const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/$/, "");
     const appOrigin = configuredOrigin || window.location.origin;
@@ -2586,6 +2611,15 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
       <PageHeader
         title="Mesas e QR Codes"
         description="Cadastre as mesas e gere um QR Code exclusivo para cada uma."
+        action={selectedTableIds.length >= 2 ? (
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => setPendingMergeTables(tables.filter((table) => selectedTableIds.includes(table.id)))}
+          >
+            Juntar mesas selecionadas
+          </Button>
+        ) : undefined}
       />
       {error && <Feedback message={error} />}
       {success && <Feedback message={success} kind="success" />}
@@ -2622,9 +2656,21 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
                 ) : (
                   <>
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-white/85">{table.name}</h3>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedTableIds.includes(table.id)}
+                          disabled={!table.active || busy}
+                          onChange={(event) => setSelectedTableIds((current) => event.target.checked
+                            ? [...current, table.id]
+                            : current.filter((id) => id !== table.id))}
+                          aria-label={`Selecionar ${table.name} para juntar`}
+                          className="mt-1 shrink-0"
+                        />
+                        <div>
+                          <h3 className="font-semibold text-white/85">{table.name}</h3>
                         <p className="mt-1 text-xs text-white/35">{table.active ? "Ativa para novos pedidos" : "Desativada"}</p>
+                        </div>
                       </div>
                       <span className={`state-dot ${table.active ? "state-dot-on" : ""}`} />
                     </div>
@@ -2717,6 +2763,21 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
             setTableToDeactivate(null);
             setError("");
           }}
+        />
+      )}
+      {pendingMergeTables && (
+        <ConfirmationDialog
+          title="Confirmar junção das mesas?"
+          eyebrow="Confirmar junção"
+          itemName={pendingMergeTables.map((table) => table.name).join(" + ")}
+          description="Os pedidos das mesas selecionadas passarão a fazer parte da mesma comanda. Essa ação vale para o atendimento atual."
+          confirmLabel="Confirmar junção"
+          busyLabel="Juntando mesas..."
+          tone="warning"
+          busy={busy}
+          error={error}
+          onCancel={() => setPendingMergeTables(null)}
+          onConfirm={() => void mergeTables()}
         />
       )}
     </>
