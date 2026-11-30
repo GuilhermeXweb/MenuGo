@@ -1221,6 +1221,7 @@ input[type="checkbox"] {
   flex: 0 0 auto;
   place-items: center;
   align-self: center;
+  margin-inline-start: auto;
   border: 1px solid rgb(253 186 116 / 24%);
   border-radius: 9999px;
   background: rgb(249 115 22 / 10%);
@@ -1592,7 +1593,7 @@ input[type="checkbox"] {
   }
 
   .menu-product-card {
-    align-items: flex-start;
+    align-items: center;
     gap: 0.75rem;
     padding: 0.75rem;
   }
