@@ -2630,8 +2630,10 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
 
 function AccountsPage() {
   const [accounts, setAccounts] = useState<TableAccount[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyTableId, setBusyTableId] = useState("");
+  const [merging, setMerging] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -2651,12 +2653,12 @@ function AccountsPage() {
     );
     if (!confirmed) return;
 
-    setBusyTableId(account.tableId);
+    setBusyTableId(account.groupId);
     setError("");
     setSuccess("");
     try {
       const closure = await apiRequest<AccountClosure>(
-        `/api/tables/${account.tableId}/close-account`,
+        `/api/tables/${account.groupId}/close-account`,
         { method: "POST" },
       );
       await loadAccounts();
@@ -2670,11 +2672,41 @@ function AccountsPage() {
     }
   }
 
+  async function mergeSelectedTables() {
+    const selectedAccounts = accounts.filter((account) => selectedGroupIds.includes(account.groupId));
+    const tableIds = selectedAccounts.flatMap((account) => account.tableIds);
+    const tableNames = selectedAccounts.flatMap((account) => account.tableNames);
+    if (selectedAccounts.length < 2 || tableIds.length < 2) return;
+    if (!window.confirm(`Juntar ${tableNames.join(" + ")} em uma única comanda?`)) return;
+
+    setMerging(true);
+    setError("");
+    setSuccess("");
+    try {
+      await apiRequest("/api/tables/merge", {
+        method: "POST",
+        body: jsonBody({ tableIds }),
+      });
+      setSelectedGroupIds([]);
+      await loadAccounts();
+      setSuccess(`Mesas ${tableNames.join(" + ")} juntadas em uma única comanda.`);
+    } catch (mergeError) {
+      setError(getErrorMessage(mergeError));
+    } finally {
+      setMerging(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Comandas por mesa"
         description="Consulte pedidos em aberto por mesa e registre manualmente o fechamento da conta."
+        action={selectedGroupIds.length >= 2 ? (
+          <Button type="button" disabled={merging || busyTableId !== ""} onClick={() => void mergeSelectedTables()}>
+            {merging ? "Juntando..." : "Juntar mesas selecionadas"}
+          </Button>
+        ) : undefined}
       />
       <div className="mb-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.07] p-4 text-sm leading-6 text-amber-100/80" role="note">
         O fechamento apenas separa os pedidos da próxima comanda. Ele não processa nem comprova pagamento.
@@ -2688,9 +2720,20 @@ function AccountsPage() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {accounts.map((account) => (
-            <section key={account.tableId} className="panel min-w-0 p-5 sm:p-6">
+            <section key={account.groupId} className="panel min-w-0 p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0 flex-1">
+                  <label className="mb-2 flex items-center gap-2 text-xs text-white/55">
+                    <input
+                      type="checkbox"
+                      checked={selectedGroupIds.includes(account.groupId)}
+                      disabled={merging || busyTableId !== ""}
+                      onChange={() => setSelectedGroupIds((current) => current.includes(account.groupId)
+                        ? current.filter((id) => id !== account.groupId)
+                        : [...current, account.groupId])}
+                    />
+                    Selecionar para juntar
+                  </label>
                   <h2 className="text-lg font-semibold">{account.tableName}</h2>
                   <p className="mt-1 text-sm text-white/45">
                     {account.orderCount} pedido(s) · {formatCurrency(account.totalCents)}
@@ -2699,10 +2742,10 @@ function AccountsPage() {
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={account.orderCount === 0 || busyTableId !== ""}
+                  disabled={account.orderCount === 0 || busyTableId !== "" || merging}
                   onClick={() => void closeAccount(account)}
                 >
-                  {busyTableId === account.tableId ? "Fechando..." : "Fechar comanda"}
+                  {busyTableId === account.groupId ? "Fechando..." : "Fechar comanda"}
                 </Button>
               </div>
               {account.orders.length > 0 ? (

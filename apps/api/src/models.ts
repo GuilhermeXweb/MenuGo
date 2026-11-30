@@ -109,6 +109,7 @@ const diningTableSchema = new Schema(
   {
     restaurantId: { type: Schema.Types.ObjectId, ref: "Restaurant", required: true },
     name: { type: String, required: true, trim: true, maxlength: 40 },
+    accountGroupId: { type: Schema.Types.ObjectId, ref: "DiningTable", default: null },
     active: { type: Boolean, default: true },
     accountClosedAt: { type: Date, default: null },
     accountClosures: {
@@ -131,6 +132,7 @@ const diningTableSchema = new Schema(
 );
 diningTableSchema.index({ restaurantId: 1, name: 1 }, { unique: true });
 diningTableSchema.index({ restaurantId: 1, active: 1 });
+diningTableSchema.index({ restaurantId: 1, accountGroupId: 1, active: 1 });
 
 const orderItemSchema = new Schema(
   {

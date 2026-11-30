@@ -14,7 +14,10 @@ export interface AuthSession {
 }
 
 export interface TableAccount {
+  groupId: string;
   tableId: string;
+  tableIds: string[];
+  tableNames: string[];
   tableName: string;
   closedAt: string | null;
   orders: Array<{
@@ -29,7 +32,9 @@ export interface TableAccount {
 }
 
 export interface AccountClosure {
+  groupId?: string;
   tableId: string;
+  tableIds?: string[];
   closedAt: string;
   closedBy: string;
   orderCount: number;

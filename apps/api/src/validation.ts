@@ -46,6 +46,14 @@ export const tableSchema = z.object({
   active: z.boolean().optional(),
 });
 
+export const mergeTablesSchema = z.object({
+  tableIds: z.array(mongoIdSchema).min(2).max(20),
+}).superRefine(({ tableIds }, context) => {
+  if (new Set(tableIds).size !== tableIds.length) {
+    context.addIssue({ code: "custom", path: ["tableIds"], message: "Selecione mesas diferentes." });
+  }
+});
+
 export const restaurantSettingsSchema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(2000).nullable().optional(),
