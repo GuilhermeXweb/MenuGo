@@ -3516,7 +3516,7 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
                 onClick={() => setMergeTableMenuOpen((open) => !open)}
               >
                 <span>{menu.otherTables.find((otherTable) => otherTable.id === mergeTableId)?.name ?? "Selecione uma mesa"}</span>
-                <svg className={`merge-table-chevron ${mergeTableMenuOpen ? "merge-table-chevron-open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg className={`merge-table-chevron ml-auto shrink-0 ${mergeTableMenuOpen ? "merge-table-chevron-open" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m6 9 6 6 6-6" />
                 </svg>
               </button>
