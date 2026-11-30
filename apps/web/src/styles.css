@@ -733,6 +733,49 @@ input[type="checkbox"] {
   padding: 0.75rem;
 }
 
+.product-actions-toggle {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 5%);
+  padding: 0.5rem 0.75rem;
+  color: rgb(255 255 255 / 78%);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.product-actions-toggle:hover,
+.product-actions-toggle[aria-expanded="true"] {
+  border-color: rgb(253 186 116 / 45%);
+  background: rgb(249 115 22 / 10%);
+  color: #fed7aa;
+}
+
+.product-actions-chevron {
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.2rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 160ms ease, margin 160ms ease;
+}
+
+.product-actions-chevron-open {
+  margin-top: 0.2rem;
+  transform: rotate(225deg);
+}
+
+.product-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .state-dot {
   width: 0.55rem;
   height: 0.55rem;

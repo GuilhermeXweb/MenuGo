@@ -1927,6 +1927,7 @@ function ProductsPage() {
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [productToMakeUnavailable, setProductToMakeUnavailable] = useState<Product | null>(null);
   const [productToDeactivate, setProductToDeactivate] = useState<Product | null>(null);
+  const [openProductActions, setOpenProductActions] = useState<string | null>(null);
 
   async function loadData() {
     const [categoryData, productData] = await Promise.all([
@@ -2225,6 +2226,16 @@ function ProductsPage() {
                     {product.category?.name ?? "Sem categoria"} · {product.available ? "Disponível" : "Indisponível"}
                   </span>
                 </span>
+                <button
+                  type="button"
+                  className="product-actions-toggle"
+                  aria-label={`${openProductActions === product.id ? "Ocultar" : "Mostrar"} ações de ${product.name}`}
+                  aria-expanded={openProductActions === product.id}
+                  onClick={() => setOpenProductActions((current) => current === product.id ? null : product.id)}
+                >
+                  <span>Ações</span>
+                  <span className={`product-actions-chevron ${openProductActions === product.id ? "product-actions-chevron-open" : ""}`} aria-hidden="true" />
+                </button>
                 <span className="hidden text-sm font-semibold text-white/75 sm:block">{formatCurrency(product.priceCents)}</span>
                 <div className="flex gap-1" aria-label={`Ordenar produto ${product.name}`}>
                   <Button
@@ -2253,7 +2264,7 @@ function ProductsPage() {
                     ↓
                   </Button>
                 </div>
-                <div className="product-card-actions">
+                {openProductActions === product.id && <div className="product-card-actions">
                   <Button variant="secondary" disabled={busy} onClick={() => beginEdit(product)}>Editar</Button>
                   <Button
                     variant="secondary"
@@ -2293,7 +2304,7 @@ function ProductsPage() {
                   >
                     Apagar
                   </Button>
-                </div>
+                </div>}
               </article>
             ))}
           </div>
