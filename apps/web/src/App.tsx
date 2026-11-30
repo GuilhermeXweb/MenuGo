@@ -3858,6 +3858,10 @@ export default function App() {
   const [globalError, setGlobalError] = useState("");
 
   useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.has("v")) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+    }
     const handleHashChange = () => setRoute(readRoute());
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
