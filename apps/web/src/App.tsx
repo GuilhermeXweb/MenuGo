@@ -3019,6 +3019,7 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
   );
   const [orderNotice, setOrderNotice] = useState("");
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const [mergeTableMenuOpen, setMergeTableMenuOpen] = useState(false);
   const [mergeTableId, setMergeTableId] = useState("");
   const [mergeBusy, setMergeBusy] = useState(false);
   const [mergeNotice, setMergeNotice] = useState("");
@@ -3194,6 +3195,7 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
         body: jsonBody({ targetTableId: mergeTableId }),
       });
       setMergeDialogOpen(false);
+      setMergeTableMenuOpen(false);
       setMergeTableId("");
       setMergeNotice("Solicitação enviada. Aguarde o atendente confirmar a junção das mesas.");
     } catch (requestError) {
@@ -3505,13 +3507,38 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
           <section className="panel w-full max-w-md p-5 sm:p-7" role="dialog" aria-modal="true" aria-labelledby="merge-table-title">
             <h2 id="merge-table-title" className="text-xl font-semibold">Juntar mesas</h2>
             <p className="mt-2 text-sm text-white/55">Escolha a mesa do seu amigo. O atendente confirmará a junção em uma única comanda.</p>
-            <label className="mt-5 block text-sm font-medium text-white/75">
+            <div className="relative mt-5 text-sm font-medium text-white/75">
               Mesa para juntar
-              <select className="merge-table-select mt-2 w-full" value={mergeTableId} onChange={(event) => setMergeTableId(event.target.value)}>
-                <option value="">Selecione uma mesa</option>
-                {menu.otherTables.map((otherTable) => <option key={otherTable.id} value={otherTable.id}>{otherTable.name}</option>)}
-              </select>
-            </label>
+              <button
+                type="button"
+                className="merge-table-select mt-2 flex w-full items-center justify-between text-left"
+                aria-expanded={mergeTableMenuOpen}
+                onClick={() => setMergeTableMenuOpen((open) => !open)}
+              >
+                <span>{menu.otherTables.find((otherTable) => otherTable.id === mergeTableId)?.name ?? "Selecione uma mesa"}</span>
+                <span className={`merge-table-chevron ${mergeTableMenuOpen ? "merge-table-chevron-open" : ""}`} aria-hidden="true">⌄</span>
+              </button>
+              {mergeTableMenuOpen && (
+                <div className="merge-table-options" role="listbox" aria-label="Mesas disponíveis">
+                  {menu.otherTables.map((otherTable) => (
+                    <button
+                      key={otherTable.id}
+                      type="button"
+                      role="option"
+                      aria-selected={mergeTableId === otherTable.id}
+                      className={`merge-table-option ${mergeTableId === otherTable.id ? "merge-table-option-selected" : ""}`}
+                      onClick={() => {
+                        setMergeTableId(otherTable.id);
+                        setMergeTableMenuOpen(false);
+                      }}
+                    >
+                      <span>{otherTable.name}</span>
+                      {mergeTableId === otherTable.id && <span aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="mt-5 flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setMergeDialogOpen(false)}>Cancelar</Button>
               <Button type="button" disabled={mergeBusy || !mergeTableId} onClick={() => void requestTableMerge()}>
