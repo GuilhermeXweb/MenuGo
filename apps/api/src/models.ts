@@ -193,6 +193,21 @@ const orderSequenceSchema = new Schema(
 );
 orderSequenceSchema.index({ restaurantId: 1 }, { unique: true });
 
+const tableMergeRequestSchema = new Schema(
+  {
+    restaurantId: { type: Schema.Types.ObjectId, ref: "Restaurant", required: true },
+    sourceTableId: { type: Schema.Types.ObjectId, ref: "DiningTable", required: true },
+    targetTableId: { type: Schema.Types.ObjectId, ref: "DiningTable", required: true },
+    sourceTableName: { type: String, required: true, maxlength: 40 },
+    targetTableName: { type: String, required: true, maxlength: 40 },
+    status: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "PENDING" },
+    resolvedAt: { type: Date, default: null },
+    resolvedById: { type: Schema.Types.ObjectId, ref: "User", default: null },
+  },
+  { timestamps: true },
+);
+tableMergeRequestSchema.index({ restaurantId: 1, status: 1, createdAt: -1 });
+
 type ModelFor<T extends Schema> = Model<InferSchemaType<T>>;
 
 export const RestaurantModel: ModelFor<typeof restaurantSchema> =
@@ -219,3 +234,6 @@ export const OrderModel: ModelFor<typeof orderSchema> =
 export const OrderSequenceModel: ModelFor<typeof orderSequenceSchema> =
   (mongoose.models.OrderSequence as ModelFor<typeof orderSequenceSchema> | undefined) ??
   model<InferSchemaType<typeof orderSequenceSchema>>("OrderSequence", orderSequenceSchema);
+export const TableMergeRequestModel: ModelFor<typeof tableMergeRequestSchema> =
+  (mongoose.models.TableMergeRequest as ModelFor<typeof tableMergeRequestSchema> | undefined) ??
+  model<InferSchemaType<typeof tableMergeRequestSchema>>("TableMergeRequest", tableMergeRequestSchema);

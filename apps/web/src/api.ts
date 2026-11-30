@@ -111,6 +111,7 @@ export interface PublicMenu {
     estimatedPreparationMinutes: number | null;
   };
   table: { id: string; name: string };
+  otherTables: Array<{ id: string; name: string }>;
   categories: Array<{
     id: string;
     name: string;
@@ -122,6 +123,13 @@ export interface PublicMenu {
       priceCents: number;
     }>;
   }>;
+}
+
+export interface TableMergeRequest {
+  id: string;
+  sourceTableName: string;
+  targetTableName: string;
+  createdAt: string;
 }
 
 export interface PublicOrder {

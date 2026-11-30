@@ -130,6 +130,10 @@ export const publicMenuParamsSchema = z.object({
   tableId: mongoIdSchema,
 });
 
+export const tableMergeRequestSchema = z.object({
+  targetTableId: mongoIdSchema,
+});
+
 export const trackingParamsSchema = z.object({
   trackingToken: z.string().uuid(),
 });

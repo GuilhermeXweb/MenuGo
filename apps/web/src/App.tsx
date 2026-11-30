@@ -16,6 +16,7 @@ import {
   type Product,
   type RestaurantSettings,
   type TableAccount,
+  type TableMergeRequest,
   type TrackedOrder,
 } from "./api";
 
@@ -2630,6 +2631,7 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
 
 function AccountsPage() {
   const [accounts, setAccounts] = useState<TableAccount[]>([]);
+  const [mergeRequests, setMergeRequests] = useState<TableMergeRequest[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyTableId, setBusyTableId] = useState("");
@@ -2638,7 +2640,12 @@ function AccountsPage() {
   const [success, setSuccess] = useState("");
 
   async function loadAccounts() {
-    setAccounts(await apiRequest<TableAccount[]>("/api/tables/accounts"));
+    const [nextAccounts, nextRequests] = await Promise.all([
+      apiRequest<TableAccount[]>("/api/tables/accounts"),
+      apiRequest<TableMergeRequest[]>("/api/tables/merge-requests"),
+    ]);
+    setAccounts(nextAccounts);
+    setMergeRequests(nextRequests);
   }
 
   useEffect(() => {
@@ -2697,6 +2704,22 @@ function AccountsPage() {
     }
   }
 
+  async function approveMergeRequest(request: TableMergeRequest) {
+    if (!window.confirm(`Juntar ${request.sourceTableName} + ${request.targetTableName} em uma única comanda?`)) return;
+    setMerging(true);
+    setError("");
+    setSuccess("");
+    try {
+      await apiRequest(`/api/tables/merge-requests/${request.id}/approve`, { method: "POST" });
+      await loadAccounts();
+      setSuccess(`Mesas ${request.sourceTableName} + ${request.targetTableName} juntadas em uma única comanda.`);
+    } catch (approveError) {
+      setError(getErrorMessage(approveError));
+    } finally {
+      setMerging(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -2713,6 +2736,25 @@ function AccountsPage() {
       </div>
       {error && <Feedback message={error} />}
       {success && <Feedback message={success} kind="success" />}
+      {mergeRequests.length > 0 && (
+        <section className="panel mb-5 p-5 sm:p-6">
+          <h2 className="text-lg font-semibold">Solicitações de junção</h2>
+          <p className="mt-1 text-sm text-white/45">Clientes podem pedir a junção diretamente pelo cardápio da mesa.</p>
+          <div className="mt-4 grid gap-3">
+            {mergeRequests.map((request) => (
+              <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange-200/15 bg-orange-200/[0.05] p-3">
+                <div>
+                  <p className="font-medium">{request.sourceTableName} + {request.targetTableName}</p>
+                  <p className="mt-1 text-xs text-white/40">Solicitada em {formatDateTime(request.createdAt)}</p>
+                </div>
+                <Button type="button" disabled={merging} onClick={() => void approveMergeRequest(request)}>
+                  {merging ? "Salvando..." : "Confirmar junção"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {loading ? (
         <LoadingPanel label="Buscando comandas..." />
       ) : accounts.length === 0 ? (
@@ -2948,6 +2990,10 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
     sessionStorage.getItem("menugo-active-order-token") ?? "",
   );
   const [orderNotice, setOrderNotice] = useState("");
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const [mergeTableId, setMergeTableId] = useState("");
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const [mergeNotice, setMergeNotice] = useState("");
   const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -3110,6 +3156,25 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
     }
   }
 
+  async function requestTableMerge() {
+    if (!mergeTableId || mergeBusy) return;
+    setMergeBusy(true);
+    setError("");
+    try {
+      await apiRequest(`/api/public/menu/${encodeURIComponent(slug)}/${encodeURIComponent(tableId)}/merge-request`, {
+        method: "POST",
+        body: jsonBody({ targetTableId: mergeTableId }),
+      });
+      setMergeDialogOpen(false);
+      setMergeTableId("");
+      setMergeNotice("Solicitação enviada. Aguarde o atendente confirmar a junção das mesas.");
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setMergeBusy(false);
+    }
+  }
+
   return (
     <main className={`min-h-screen bg-[#171311] px-4 ${mode === "menu" && itemCount > 0 ? "pb-28 sm:pb-12" : "pb-12"} text-white sm:px-7`}>
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between border-b border-white/[0.08] py-5">
@@ -3204,12 +3269,22 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
                   {menu.restaurant.receivingOrders ? "Recebendo pedidos" : "Pedidos pausados"}
                 </span>
                 <span className="menu-info-chip">Pedido para {menu.table.name}</span>
+                {menu.otherTables.length > 0 && (
+                  <button
+                    type="button"
+                    className="menu-info-chip cursor-pointer border border-orange-200/20 bg-orange-200/10 text-orange-100 transition hover:bg-orange-200/20"
+                    onClick={() => setMergeDialogOpen(true)}
+                  >
+                    Juntar com outra mesa
+                  </button>
+                )}
                 {menu.restaurant.estimatedPreparationMinutes && (
                   <span className="menu-info-chip">
                     Preparo estimado · {menu.restaurant.estimatedPreparationMinutes} min
                   </span>
                 )}
               </div>
+              {mergeNotice && <div className="mt-4"><Feedback message={mergeNotice} kind="success" /></div>}
               {!menu.restaurant.receivingOrders && (
                 <div className="mt-4"><Feedback message="Este restaurante está temporariamente sem receber pedidos." /></div>
               )}
@@ -3391,6 +3466,29 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
                 <button type="button" className="quantity-button" aria-label="Aumentar quantidade" onClick={() => setQuantity((current) => Math.min(99, current + 1))}>+</button>
               </div>
               <Button type="button" className="w-full sm:w-auto" onClick={addProduct}>Adicionar · {formatCurrency(selectedProduct.priceCents * quantity)}</Button>
+            </div>
+          </section>
+        </div>
+      )}
+      {menu && mergeDialogOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setMergeDialogOpen(false);
+        }}>
+          <section className="panel w-full max-w-md p-5 sm:p-7" role="dialog" aria-modal="true" aria-labelledby="merge-table-title">
+            <h2 id="merge-table-title" className="text-xl font-semibold">Juntar mesas</h2>
+            <p className="mt-2 text-sm text-white/55">Escolha a mesa do seu amigo. O atendente confirmará a junção em uma única comanda.</p>
+            <label className="mt-5 block text-sm font-medium text-white/75">
+              Mesa para juntar
+              <select className="input mt-2 w-full" value={mergeTableId} onChange={(event) => setMergeTableId(event.target.value)}>
+                <option value="">Selecione uma mesa</option>
+                {menu.otherTables.map((otherTable) => <option key={otherTable.id} value={otherTable.id}>{otherTable.name}</option>)}
+              </select>
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setMergeDialogOpen(false)}>Cancelar</Button>
+              <Button type="button" disabled={mergeBusy || !mergeTableId} onClick={() => void requestTableMerge()}>
+                {mergeBusy ? "Enviando..." : "Enviar solicitação"}
+              </Button>
             </div>
           </section>
         </div>

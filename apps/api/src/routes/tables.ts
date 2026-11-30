@@ -1,13 +1,44 @@
 import { Router } from "express";
 import { Types } from "mongoose";
 import { requireAuth, requireRoles, managementRoles } from "../auth.js";
-import { DiningTableModel, OrderModel, OrderStatus, UserRole } from "../models.js";
+import { DiningTableModel, OrderModel, OrderStatus, TableMergeRequestModel, UserRole } from "../models.js";
 import { HttpError } from "../errors.js";
 import { mergeTablesSchema, tableSchema, uuidParamSchema } from "../validation.js";
 
 export const tablesRouter = Router();
 
 tablesRouter.use(requireAuth);
+
+tablesRouter.get("/merge-requests", requireRoles(...managementRoles, UserRole.SERVER), async (request, response) => {
+  const requests = await TableMergeRequestModel.find({
+    restaurantId: request.auth!.restaurantId,
+    status: "PENDING",
+  }).sort({ createdAt: 1 });
+  response.json({ data: requests.map((item) => ({
+    id: item.id,
+    sourceTableName: item.sourceTableName,
+    targetTableName: item.targetTableName,
+    createdAt: item.createdAt.toISOString(),
+  })) });
+});
+
+tablesRouter.post("/merge-requests/:id/approve", requireRoles(...managementRoles, UserRole.SERVER), async (request, response) => {
+  const { id } = uuidParamSchema.parse(request.params);
+  const mergeRequest = await TableMergeRequestModel.findOne({ _id: id, restaurantId: request.auth!.restaurantId, status: "PENDING" });
+  if (!mergeRequest) throw new HttpError(404, "MERGE_REQUEST_NOT_FOUND", "SolicitaÃ§Ã£o nÃ£o encontrada ou jÃ¡ resolvida.");
+  const tables = await DiningTableModel.find({ _id: { $in: [mergeRequest.sourceTableId, mergeRequest.targetTableId] }, restaurantId: request.auth!.restaurantId, active: true }).select("accountGroupId");
+  if (tables.length !== 2) throw new HttpError(409, "TABLE_NOT_AVAILABLE", "Uma das mesas nÃ£o estÃ¡ disponÃ­vel.");
+  const groupIds = new Set(tables.map((table) => table.accountGroupId?.toString() ?? table.id));
+  if (groupIds.size > 1) {
+    const groupId = [...groupIds][0];
+    await DiningTableModel.updateMany({ _id: { $in: tables.map((table) => table._id) }, restaurantId: request.auth!.restaurantId }, { $set: { accountGroupId: new Types.ObjectId(groupId) } });
+  }
+  mergeRequest.status = "APPROVED";
+  mergeRequest.resolvedAt = new Date();
+  mergeRequest.resolvedById = new Types.ObjectId(request.auth!.id);
+  await mergeRequest.save();
+  response.json({ data: { status: mergeRequest.status } });
+});
 
 tablesRouter.get(
   "/accounts",

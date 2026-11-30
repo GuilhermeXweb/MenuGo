@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { HttpError } from "../errors.js";
-import { CategoryModel, DiningTableModel, ProductModel, RestaurantModel } from "../models.js";
-import { publicMenuParamsSchema } from "../validation.js";
+import { CategoryModel, DiningTableModel, ProductModel, RestaurantModel, TableMergeRequestModel } from "../models.js";
+import { publicMenuParamsSchema, tableMergeRequestSchema } from "../validation.js";
 
 export const publicMenuRouter = Router();
 
@@ -22,6 +22,11 @@ publicMenuRouter.get("/:slug/:tableId", async (request, response) => {
   if (!table) {
     throw new HttpError(404, "INVALID_TABLE", "Esta mesa não existe ou está desativada.");
   }
+  const otherTables = await DiningTableModel.find({
+    restaurantId: restaurant._id,
+    active: true,
+    _id: { $ne: table._id },
+  }).select("name").sort({ name: 1 });
 
   const categories = await CategoryModel.find({
     restaurantId: restaurant._id,
@@ -48,6 +53,7 @@ publicMenuRouter.get("/:slug/:tableId", async (request, response) => {
         estimatedPreparationMinutes: restaurant.estimatedPreparationMinutes ?? null,
       },
       table: { id: table.id, name: table.name },
+      otherTables: otherTables.map((otherTable) => ({ id: otherTable.id, name: otherTable.name })),
       categories: categories.map((category) => ({
         id: category.id,
         name: category.name,
@@ -63,4 +69,44 @@ publicMenuRouter.get("/:slug/:tableId", async (request, response) => {
       })),
     },
   });
+});
+
+publicMenuRouter.post("/:slug/:tableId/merge-request", async (request, response) => {
+  const { slug, tableId } = publicMenuParamsSchema.parse(request.params);
+  const { targetTableId } = tableMergeRequestSchema.parse(request.body);
+  const restaurant = await RestaurantModel.findOne({ slug }).select("_id");
+  if (!restaurant) throw new HttpError(404, "RESTAURANT_NOT_FOUND", "Restaurante nÃ£o encontrado.");
+  const tables = await DiningTableModel.find({
+    restaurantId: restaurant._id,
+    active: true,
+    _id: { $in: [tableId, targetTableId] },
+  }).select("name accountGroupId");
+  if (tables.length !== 2) throw new HttpError(404, "INVALID_TABLE", "Uma das mesas nÃ£o estÃ¡ disponÃ­vel.");
+  const source = tables.find((item) => item.id === tableId)!;
+  const target = tables.find((item) => item.id === targetTableId)!;
+  const sourceGroup = source.accountGroupId?.toString() ?? source.id;
+  const targetGroup = target.accountGroupId?.toString() ?? target.id;
+  if (sourceGroup === targetGroup) {
+    throw new HttpError(409, "TABLES_ALREADY_JOINED", "Essas mesas jÃ¡ estÃ£o na mesma comanda.");
+  }
+  const existing = await TableMergeRequestModel.findOne({
+    restaurantId: restaurant._id,
+    status: "PENDING",
+    $or: [
+      { sourceTableId: source._id, targetTableId: target._id },
+      { sourceTableId: target._id, targetTableId: source._id },
+    ],
+  });
+  if (existing) {
+    response.json({ data: { id: existing.id, status: existing.status } });
+    return;
+  }
+  const mergeRequest = await TableMergeRequestModel.create({
+    restaurantId: restaurant._id,
+    sourceTableId: source._id,
+    targetTableId: target._id,
+    sourceTableName: source.name,
+    targetTableName: target.name,
+  });
+  response.status(201).json({ data: { id: mergeRequest.id, status: mergeRequest.status } });
 });
