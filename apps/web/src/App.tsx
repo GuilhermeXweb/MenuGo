@@ -3269,15 +3269,15 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
                   {menu.restaurant.receivingOrders ? "Recebendo pedidos" : "Pedidos pausados"}
                 </span>
                 <span className="menu-info-chip">Pedido para {menu.table.name}</span>
-                {menu.otherTables.length > 0 && (
-                  <button
-                    type="button"
-                    className="menu-info-chip cursor-pointer border border-orange-200/20 bg-orange-200/10 text-orange-100 transition hover:bg-orange-200/20"
-                    onClick={() => setMergeDialogOpen(true)}
-                  >
-                    Juntar com outra mesa
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={menu.otherTables.length === 0}
+                  title={menu.otherTables.length === 0 ? "Nenhuma outra mesa ativa no momento" : undefined}
+                  className="menu-info-chip border border-orange-200/20 bg-orange-200/10 text-orange-100 transition hover:bg-orange-200/20 disabled:cursor-not-allowed disabled:opacity-45"
+                  onClick={() => setMergeDialogOpen(true)}
+                >
+                  Juntar com outra mesa
+                </button>
                 {menu.restaurant.estimatedPreparationMinutes && (
                   <span className="menu-info-chip">
                     Preparo estimado · {menu.restaurant.estimatedPreparationMinutes} min
