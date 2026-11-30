@@ -3479,7 +3479,7 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
             <p className="mt-2 text-sm text-white/55">Escolha a mesa do seu amigo. O atendente confirmará a junção em uma única comanda.</p>
             <label className="mt-5 block text-sm font-medium text-white/75">
               Mesa para juntar
-              <select className="input mt-2 w-full" value={mergeTableId} onChange={(event) => setMergeTableId(event.target.value)}>
+              <select className="merge-table-select mt-2 w-full" value={mergeTableId} onChange={(event) => setMergeTableId(event.target.value)}>
                 <option value="">Selecione uma mesa</option>
                 {menu.otherTables.map((otherTable) => <option key={otherTable.id} value={otherTable.id}>{otherTable.name}</option>)}
               </select>

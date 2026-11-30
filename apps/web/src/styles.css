@@ -914,6 +914,37 @@ input[type="checkbox"] {
   margin-top: 1.25rem;
 }
 
+.merge-table-select {
+  min-height: 3.1rem;
+  appearance: none;
+  border: 1px solid rgb(253 186 116 / 28%);
+  border-radius: 0.9rem;
+  background-color: rgb(255 255 255 / 6%);
+  background-image: linear-gradient(45deg, transparent 50%, #fed7aa 50%), linear-gradient(135deg, #fed7aa 50%, transparent 50%);
+  background-position: calc(100% - 1.15rem) 1.3rem, calc(100% - 0.85rem) 1.3rem;
+  background-repeat: no-repeat;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  padding: 0.75rem 2.75rem 0.75rem 0.9rem;
+  color: #fff7ed;
+  outline: none;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.merge-table-select:hover {
+  border-color: rgb(253 186 116 / 55%);
+  background-color: rgb(249 115 22 / 10%);
+}
+
+.merge-table-select:focus {
+  border-color: rgb(253 186 116 / 75%);
+  box-shadow: 0 0 0 3px rgb(249 115 22 / 14%);
+}
+
+.merge-table-select option {
+  background: #1c1d24;
+  color: #fff;
+}
+
 .menu-service-status,
 .menu-info-chip {
   display: inline-flex;
