@@ -1750,8 +1750,6 @@ function CategoriesPage() {
   const [editName, setEditName] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
-  const [pendingMergeTables, setPendingMergeTables] = useState<DiningTable[] | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
@@ -2477,6 +2475,8 @@ function TablesPage({ restaurantSlug }: { restaurantSlug: string }) {
   const [tableToDeactivate, setTableToDeactivate] = useState<DiningTable | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
+  const [pendingMergeTables, setPendingMergeTables] = useState<DiningTable[] | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const deletingTable = useRef(false);
