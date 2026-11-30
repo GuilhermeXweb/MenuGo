@@ -2217,7 +2217,7 @@ function ProductsPage() {
                   <span className="product-thumb product-thumb-empty" aria-hidden="true">M</span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2 font-medium text-white/85">
+                  <span className="products-page-name flex flex-wrap items-center gap-2">
                     {product.name}
                     {!product.active && <span className="status-pill status-pill-red">Desativado</span>}
                   </span>

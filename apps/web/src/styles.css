@@ -1457,6 +1457,17 @@ input[type="checkbox"] {
   }
 }
 
+@media (min-width: 640px) and (max-width: 1023px) {
+  .products-page-name {
+    color: rgb(255 255 255 / 94%);
+    font-size: 1rem;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden !important;
