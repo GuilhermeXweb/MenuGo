@@ -946,15 +946,14 @@ input[type="checkbox"] {
 }
 
 .merge-table-chevron {
+  width: 1rem;
+  height: 1rem;
   color: #fed7aa;
-  font-size: 1.2rem;
-  line-height: 1;
-  transform: translateY(-0.1rem);
   transition: transform 150ms ease;
 }
 
 .merge-table-chevron-open {
-  transform: rotate(180deg) translateY(0.1rem);
+  transform: rotate(180deg);
 }
 
 .merge-table-options {
