@@ -23,9 +23,16 @@ export interface TableAccount {
   orders: Array<{
     id: string;
     publicNumber: number;
+    tableName: string;
     status: OrderStatus;
     totalCents: number;
     createdAt: string;
+    items: Array<{
+      productName: string;
+      quantity: number;
+      unitPriceCents: number;
+      note?: string;
+    }>;
   }>;
   orderCount: number;
   totalCents: number;

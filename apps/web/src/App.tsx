@@ -1214,11 +1214,14 @@ function formatElapsed(createdAt: string): string {
 
 function KitchenPage({ role }: { role: string }) {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [tableAccounts, setTableAccounts] = useState<TableAccount[]>([]);
+  const [selectedKitchenGroups, setSelectedKitchenGroups] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<KitchenOrderFilter>("active");
   const [date, setDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyOrderId, setBusyOrderId] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<KitchenOrderDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<KitchenOrder | null>(null);
@@ -1226,6 +1229,7 @@ function KitchenPage({ role }: { role: string }) {
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
+  const [mergingTables, setMergingTables] = useState(false);
   const [draggedOrderId, setDraggedOrderId] = useState("");
   const [dragOverStatus, setDragOverStatus] = useState<OrderStatus | "">("");
   const knownReceivedOrders = useRef<{ date: string; ids: Set<string> } | null>(null);
@@ -1323,6 +1327,24 @@ function KitchenPage({ role }: { role: string }) {
     };
   }, [date, soundEnabled, statusFilter]);
 
+  useEffect(() => {
+    let active = true;
+    const loadTableAccounts = async () => {
+      try {
+        const result = await apiRequest<TableAccount[]>("/api/tables/accounts");
+        if (active) setTableAccounts(result);
+      } catch (loadError) {
+        if (active) setError(getErrorMessage(loadError));
+      }
+    };
+    void loadTableAccounts();
+    const timer = window.setInterval(() => void loadTableAccounts(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   async function showDetails(order: KitchenOrder) {
     setDetailsLoading(true);
     setError("");
@@ -1377,6 +1399,26 @@ function KitchenPage({ role }: { role: string }) {
     await changeStatus(cancellingOrder, "CANCELLED", cancelReason.trim());
   }
 
+  async function mergeKitchenTables() {
+    const selectedAccounts = tableAccounts.filter((account) => selectedKitchenGroups.includes(account.groupId));
+    const tableIds = selectedAccounts.flatMap((account) => account.tableIds);
+    const tableNames = selectedAccounts.flatMap((account) => account.tableNames);
+    if (selectedAccounts.length < 2 || tableIds.length < 2) return;
+    if (!window.confirm(`Juntar ${tableNames.join(" + ")} em uma única comanda?`)) return;
+    setMergingTables(true);
+    setError("");
+    try {
+      await apiRequest("/api/tables/merge", { method: "POST", body: jsonBody({ tableIds }) });
+      setSelectedKitchenGroups([]);
+      setTableAccounts(await apiRequest<TableAccount[]>("/api/tables/accounts"));
+      setSuccess("Mesas juntadas em uma única comanda. A fila foi atualizada.");
+    } catch (mergeError) {
+      setError(getErrorMessage(mergeError));
+    } finally {
+      setMergingTables(false);
+    }
+  }
+
   const visibleStatuses = statusFilter === "active"
     ? activeOrderStatuses
     : statusFilter === "all"
@@ -1418,10 +1460,16 @@ function KitchenPage({ role }: { role: string }) {
                 <TextInput type="date" value={date} onChange={(event) => setDate(event.target.value)} />
               </Field>
             </div>
+            {selectedKitchenGroups.length >= 2 && (
+              <Button type="button" disabled={mergingTables} onClick={() => void mergeKitchenTables()}>
+                {mergingTables ? "Juntando..." : "Juntar mesas selecionadas"}
+              </Button>
+            )}
           </div>
         }
       />
       {error && <Feedback message={error} />}
+      {success && <Feedback message={success} kind="success" />}
       {soundNotice && <Feedback message={soundNotice} />}
       {newOrderCount > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200/30 bg-orange-300/10 px-4 py-3 text-sm text-orange-100" role="alert" aria-live="assertive">
@@ -1432,6 +1480,57 @@ function KitchenPage({ role }: { role: string }) {
       <p className="mb-5 text-xs text-white/35">
         Atualização automática a cada 5 segundos. O alerta sonoro é opcional; a fila continua visível se o áudio estiver bloqueado.
       </p>
+      {tableAccounts.length > 0 && (
+        <section className="panel mb-5 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Mesas e comandas</h2>
+              <p className="mt-1 text-xs text-white/40">Selecione duas ou mais mesas para juntar os pedidos na mesma comanda.</p>
+            </div>
+            <span className="text-xs text-white/40">{selectedKitchenGroups.length} selecionada(s)</span>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {tableAccounts.map((account) => (
+              <div key={account.groupId} className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-sm transition hover:border-orange-200/25">
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedKitchenGroups.includes(account.groupId)}
+                    disabled={mergingTables}
+                    onChange={() => setSelectedKitchenGroups((current) => current.includes(account.groupId)
+                      ? current.filter((id) => id !== account.groupId)
+                      : [...current, account.groupId])}
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-white/85">{account.tableName}</span>
+                    <span className="mt-1 block text-xs text-white/40">{account.orderCount} pedido(s) · {formatCurrency(account.totalCents)}</span>
+                  </span>
+                </label>
+                {account.orders.length > 0 && (
+                  <div className="mt-3 grid gap-2 border-t border-white/[0.07] pt-3">
+                    {account.orders.map((order) => (
+                      <div key={order.id} className="rounded-lg border border-white/[0.06] bg-black/10 p-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-white/75">Pedido #{order.publicNumber} · {order.tableName}</span>
+                          <span className="font-semibold text-orange-200">{formatCurrency(order.totalCents)}</span>
+                        </div>
+                        <ul className="mt-2 grid gap-1 text-xs text-white/55">
+                          {order.items.map((item, index) => (
+                            <li key={`${order.id}-${item.productName}-${index}`} className="flex justify-between gap-2">
+                              <span>{item.quantity} × {item.productName}</span>
+                              <span>{formatCurrency(item.unitPriceCents * item.quantity)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {loading ? (
         <LoadingPanel label="Buscando pedidos..." />
       ) : orders.length === 0 ? (

@@ -42,7 +42,7 @@ tablesRouter.post("/merge-requests/:id/approve", requireRoles(...managementRoles
 
 tablesRouter.get(
   "/accounts",
-  requireRoles(...managementRoles, UserRole.SERVER),
+  requireRoles(...managementRoles, UserRole.SERVER, UserRole.KITCHEN),
   async (request, response) => {
     const restaurantId = new Types.ObjectId(request.auth!.restaurantId);
     const tables = await DiningTableModel.find({ restaurantId, active: true })
@@ -62,7 +62,7 @@ tablesRouter.get(
       tableId: { $in: tables.map((table) => table._id) },
       createdAt: { $gt: firstAccountStart },
     })
-      .select("tableId publicNumber status totalCents createdAt")
+      .select("tableId publicNumber tableName status totalCents items createdAt")
       .sort({ createdAt: 1 });
 
     const groups = new Map<string, typeof tables>();
@@ -104,9 +104,16 @@ tablesRouter.get(
             return {
               id: order.id,
               publicNumber: order.publicNumber,
+              tableName: member.name,
               status: order.status,
               totalCents: order.totalCents,
               createdAt: createdAt.toISOString(),
+              items: order.items.map((item) => ({
+                productName: item.productName,
+                quantity: item.quantity,
+                unitPriceCents: item.unitPriceCents,
+                note: item.note ?? "",
+              })),
             };
           }),
           orderCount: billableOrders.length,
@@ -119,7 +126,7 @@ tablesRouter.get(
 
 tablesRouter.post(
   "/merge",
-  requireRoles(...managementRoles, UserRole.SERVER),
+  requireRoles(...managementRoles, UserRole.SERVER, UserRole.KITCHEN),
   async (request, response) => {
     const { tableIds } = mergeTablesSchema.parse(request.body);
     const restaurantId = request.auth!.restaurantId;

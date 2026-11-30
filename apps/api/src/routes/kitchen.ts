@@ -2,7 +2,7 @@ import { Router } from "express";
 import { Types } from "mongoose";
 import { requireAuth, requireRoles } from "../auth.js";
 import { HttpError } from "../errors.js";
-import { OrderModel, OrderStatus, UserRole } from "../models.js";
+import { DiningTableModel, OrderModel, OrderStatus, UserRole } from "../models.js";
 import {
   kitchenOrdersQuerySchema,
   updateOrderStatusSchema,
@@ -22,6 +22,7 @@ kitchenRouter.use(
 
 interface KitchenOrderRow {
   _id: Types.ObjectId;
+  tableId: Types.ObjectId;
   publicNumber: number;
   tableName: string;
   status: string;
@@ -33,6 +34,21 @@ interface KitchenOrderRow {
     quantity: number;
     note?: string;
   }>;
+}
+
+async function loadGroupedTableNames(restaurantId: string) {
+  const tables = await DiningTableModel.find({ restaurantId, active: true }).select("name accountGroupId");
+  const groups = new Map<string, string[]>();
+  for (const table of tables) {
+    const groupId = table.accountGroupId?.toString() ?? table.id;
+    groups.set(groupId, [...(groups.get(groupId) ?? []), table.name]);
+  }
+  const names = new Map<string, string>();
+  for (const table of tables) {
+    const groupId = table.accountGroupId?.toString() ?? table.id;
+    names.set(table.id, (groups.get(groupId) ?? [table.name]).join(" + "));
+  }
+  return names;
 }
 
 kitchenRouter.get("/orders", async (request, response) => {
@@ -66,6 +82,7 @@ kitchenRouter.get("/orders", async (request, response) => {
     { $limit: 100 },
     {
       $project: {
+        tableId: 1,
         publicNumber: 1,
         tableName: 1,
         status: 1,
@@ -75,6 +92,7 @@ kitchenRouter.get("/orders", async (request, response) => {
       },
     },
   ]);
+  const groupedTableNames = await loadGroupedTableNames(request.auth!.restaurantId);
 
   response.json({
     data: orders.map((order) => {
@@ -84,7 +102,7 @@ kitchenRouter.get("/orders", async (request, response) => {
       return {
         id: order._id.toString(),
         publicNumber: order.publicNumber,
-        tableName: order.tableName,
+        tableName: groupedTableNames.get(order.tableId.toString()) ?? order.tableName,
         status: order.status,
         totalCents: order.totalCents,
         createdAt: order.createdAt.toISOString(),
@@ -104,10 +122,11 @@ kitchenRouter.get("/orders/:id", async (request, response) => {
   const order = await OrderModel.findOne({
     _id: id,
     restaurantId: request.auth!.restaurantId,
-  }).select("publicNumber tableName status totalCents items statusHistory createdAt");
+  }).select("tableId publicNumber tableName status totalCents items statusHistory createdAt");
   if (!order) {
     throw new HttpError(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
   }
+  const groupedTableNames = await loadGroupedTableNames(request.auth!.restaurantId);
 
   const createdAt = order.get("createdAt");
   if (!(createdAt instanceof Date)) {
@@ -118,7 +137,7 @@ kitchenRouter.get("/orders/:id", async (request, response) => {
     data: {
       id: order.id,
       publicNumber: order.publicNumber,
-      tableName: order.tableName,
+      tableName: groupedTableNames.get(order.tableId.toString()) ?? order.tableName,
       status: order.status,
       totalCents: order.totalCents,
       createdAt: createdAt.toISOString(),
@@ -176,11 +195,12 @@ kitchenRouter.patch("/orders/:id/status", async (request, response) => {
       },
     },
     { returnDocument: "after", runValidators: true },
-  ).select("publicNumber tableName status totalCents items statusHistory createdAt");
+  ).select("tableId publicNumber tableName status totalCents items statusHistory createdAt");
 
   if (!updatedOrder) {
     throw new HttpError(409, "ORDER_STATUS_CHANGED", "O pedido foi atualizado por outra pessoa. Atualize a fila.");
   }
+  const groupedTableNames = await loadGroupedTableNames(auth.restaurantId);
 
   const createdAt = updatedOrder.get("createdAt");
   if (!(createdAt instanceof Date)) {
@@ -191,7 +211,7 @@ kitchenRouter.patch("/orders/:id/status", async (request, response) => {
     data: {
       id: updatedOrder.id,
       publicNumber: updatedOrder.publicNumber,
-      tableName: updatedOrder.tableName,
+      tableName: groupedTableNames.get(updatedOrder.tableId.toString()) ?? updatedOrder.tableName,
       status: updatedOrder.status,
       totalCents: updatedOrder.totalCents,
       createdAt: createdAt.toISOString(),
