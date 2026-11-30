@@ -3387,7 +3387,11 @@ function CustomerMenuPage({ mode }: { mode: "menu" | "cart" }) {
                                   {!product.description && <span className="mt-1 block text-xs text-white/40">Toque para ver detalhes e personalizar</span>}
                                   <span className="mt-3 block text-sm font-semibold text-orange-200">{formatCurrency(product.priceCents)}</span>
                                 </span>
-                                <span aria-hidden="true" className="menu-product-add-icon">+</span>
+                                <span aria-hidden="true" className="menu-product-add-icon">
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14" />
+                                  </svg>
+                                </span>
                               </button>
                             ))}
                           </div>
