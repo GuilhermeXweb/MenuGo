@@ -1794,28 +1794,6 @@ function CategoriesPage() {
                       role="img"
                       aria-label={category.active ? "Categoria ativa" : "Categoria inativa"}
                     />
-                    <div className="flex gap-1" aria-label={`Ordenar categoria ${category.name}`}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="px-3"
-                        aria-label={`Mover categoria ${category.name} para cima`}
-                        disabled={busy || categories[0]?.id === category.id}
-                        onClick={() => void moveCategory(category, -1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="px-3"
-                        aria-label={`Mover categoria ${category.name} para baixo`}
-                        disabled={busy || categories[categories.length - 1]?.id === category.id}
-                        onClick={() => void moveCategory(category, 1)}
-                      >
-                        ↓
-                      </Button>
-                    </div>
                     <Button
                       variant="secondary"
                       disabled={busy}
@@ -2238,33 +2216,6 @@ function ProductsPage() {
                   <span className={`product-actions-chevron ${openProductActions === product.id ? "product-actions-chevron-open" : ""}`} aria-hidden="true" />
                 </button>
                 <span className="hidden text-sm font-semibold text-white/75 sm:block">{formatCurrency(product.priceCents)}</span>
-                <div className="flex gap-1" aria-label={`Ordenar produto ${product.name}`}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="px-3"
-                    aria-label={`Mover produto ${product.name} para cima`}
-                    disabled={busy || (query.length > 0) || products
-                      .filter((item) => item.category?.id === product.category?.id)
-                      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))[0]?.id === product.id}
-                    onClick={() => void moveProduct(product, -1)}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="px-3"
-                    aria-label={`Mover produto ${product.name} para baixo`}
-                    disabled={busy || (query.length > 0) || products
-                      .filter((item) => item.category?.id === product.category?.id)
-                      .sort((left, right) => left.sortOrder - right.sortOrder || left.name.localeCompare(right.name))
-                      .at(-1)?.id === product.id}
-                    onClick={() => void moveProduct(product, 1)}
-                  >
-                    ↓
-                  </Button>
-                </div>
                 {openProductActions === product.id && <div className="product-card-actions">
                   <Button variant="secondary" disabled={busy} onClick={() => beginEdit(product)}>Editar</Button>
                   <Button
