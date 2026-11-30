@@ -2976,15 +2976,30 @@ function AccountsPage() {
               {account.orders.length > 0 ? (
                 <ul className="mt-5 grid gap-2">
                   {account.orders.map((order) => (
-                    <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] px-3 py-3 text-sm">
-                      <span>
-                        <span className="font-medium text-white/80">Pedido #{order.publicNumber}</span>
-                        <span className="ml-2 text-xs text-white/40">{formatDateTime(order.createdAt)}</span>
-                      </span>
-                      <span className="flex items-center gap-3">
-                        <StatusPill status={order.status} />
-                        <span className="font-semibold text-white/75">{formatCurrency(order.totalCents)}</span>
-                      </span>
+                    <li key={order.id} className="rounded-xl border border-white/[0.07] px-3 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span>
+                          <span className="font-medium text-white/80">Pedido #{order.publicNumber}</span>
+                          <span className="ml-2 text-xs text-white/40">{order.tableName} · {formatDateTime(order.createdAt)}</span>
+                        </span>
+                        <span className="flex items-center gap-3">
+                          <StatusPill status={order.status} />
+                          <span className="font-semibold text-white/75">{formatCurrency(order.totalCents)}</span>
+                        </span>
+                      </div>
+                      {order.items.length > 0 && (
+                        <div className="mt-3 grid gap-2 border-t border-white/[0.07] pt-3">
+                          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/35">Detalhamento do pedido</p>
+                          <ul className="grid gap-1 text-xs text-white/55">
+                            {order.items.map((item, index) => (
+                              <li key={`${order.id}-${item.productName}-${index}`} className="flex justify-between gap-3">
+                                <span>{item.quantity} × {item.productName}</span>
+                                <span className="shrink-0">{formatCurrency(item.unitPriceCents * item.quantity)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
