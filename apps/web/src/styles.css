@@ -776,6 +776,14 @@ input[type="checkbox"] {
   gap: 0.5rem;
 }
 
+.list-row > div[aria-label] button:disabled {
+  display: none;
+}
+
+.list-row > div[aria-label]:empty {
+  display: none;
+}
+
 .state-dot {
   width: 0.55rem;
   height: 0.55rem;
