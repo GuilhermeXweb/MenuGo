@@ -2637,6 +2637,7 @@ function AccountsPage() {
   const [busyTableId, setBusyTableId] = useState("");
   const [merging, setMerging] = useState(false);
   const [pendingMergeRequest, setPendingMergeRequest] = useState<TableMergeRequest | null>(null);
+  const [pendingCloseAccount, setPendingCloseAccount] = useState<TableAccount | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -2656,11 +2657,6 @@ function AccountsPage() {
   }, []);
 
   async function closeAccount(account: TableAccount) {
-    const confirmed = window.confirm(
-      `Fechar a comanda de ${account.tableName} no valor de ${formatCurrency(account.totalCents)}? Este fechamento é apenas um registro manual e não comprova pagamento.`,
-    );
-    if (!confirmed) return;
-
     setBusyTableId(account.groupId);
     setError("");
     setSuccess("");
@@ -2673,6 +2669,7 @@ function AccountsPage() {
       setSuccess(
         `${closure.notice} ${closure.orderCount} pedido(s), total de ${formatCurrency(closure.totalCents)}.`,
       );
+      setPendingCloseAccount(null);
     } catch (closeError) {
       setError(getErrorMessage(closeError));
     } finally {
@@ -2771,6 +2768,21 @@ function AccountsPage() {
           onConfirm={() => void approveMergeRequest(pendingMergeRequest)}
         />
       )}
+      {pendingCloseAccount && (
+        <ConfirmationDialog
+          title="Fechar esta comanda?"
+          eyebrow="Confirmar fechamento"
+          itemName={pendingCloseAccount.tableName}
+          description={`Será registrado o fechamento manual desta comanda no valor de ${formatCurrency(pendingCloseAccount.totalCents)}. Este procedimento não processa nem comprova o pagamento.`}
+          confirmLabel="Fechar comanda"
+          busyLabel="Fechando comanda..."
+          tone="warning"
+          busy={busyTableId === pendingCloseAccount.groupId}
+          error={error}
+          onCancel={() => setPendingCloseAccount(null)}
+          onConfirm={() => void closeAccount(pendingCloseAccount)}
+        />
+      )}
       {loading ? (
         <LoadingPanel label="Buscando comandas..." />
       ) : accounts.length === 0 ? (
@@ -2801,7 +2813,7 @@ function AccountsPage() {
                   type="button"
                   variant="secondary"
                   disabled={account.orderCount === 0 || busyTableId !== "" || merging}
-                  onClick={() => void closeAccount(account)}
+                  onClick={() => setPendingCloseAccount(account)}
                 >
                   {busyTableId === account.groupId ? "Fechando..." : "Fechar comanda"}
                 </Button>
