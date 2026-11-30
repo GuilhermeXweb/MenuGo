@@ -1215,19 +1215,22 @@ input[type="checkbox"] {
 }
 
 .menu-product-add-icon {
-  display: grid;
+  display: inline-flex;
   width: 2rem;
   height: 2rem;
   flex: 0 0 auto;
-  place-items: center;
+  align-items: center;
   align-self: center;
+  justify-content: center;
   margin-inline-start: auto;
   border: 1px solid rgb(253 186 116 / 24%);
   border-radius: 9999px;
   background: rgb(249 115 22 / 10%);
   color: #fed7aa;
   font-size: 1.2rem;
+  font-weight: 500;
   line-height: 1;
+  text-align: center;
 }
 
 .menu-product-placeholder {
