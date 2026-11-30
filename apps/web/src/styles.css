@@ -920,10 +920,6 @@ input[type="checkbox"] {
   border: 1px solid rgb(253 186 116 / 28%);
   border-radius: 0.9rem;
   background-color: rgb(255 255 255 / 6%);
-  background-image: linear-gradient(45deg, transparent 50%, #fed7aa 50%), linear-gradient(135deg, #fed7aa 50%, transparent 50%);
-  background-position: calc(100% - 1.15rem) 1.3rem, calc(100% - 0.85rem) 1.3rem;
-  background-repeat: no-repeat;
-  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
   padding: 0.75rem 2.75rem 0.75rem 0.9rem;
   color: #fff7ed;
   outline: none;
