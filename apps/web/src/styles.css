@@ -920,7 +920,7 @@ input[type="checkbox"] {
   border: 1px solid rgb(253 186 116 / 28%);
   border-radius: 0.9rem;
   background-color: rgb(255 255 255 / 6%);
-  padding: 0.75rem 2.75rem 0.75rem 0.9rem;
+  padding: 0.75rem 1.25rem 0.75rem 0.9rem;
   color: #fff7ed;
   outline: none;
   transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
