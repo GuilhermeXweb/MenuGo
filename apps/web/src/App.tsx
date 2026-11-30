@@ -2208,9 +2208,9 @@ function ProductsPage() {
         ) : filteredProducts.length === 0 ? (
           <EmptyState title="Nenhum produto encontrado" description="Cadastre um produto ou ajuste os filtros de busca." />
         ) : (
-          <div className="grid gap-3">
+          <div className="products-grid grid gap-3">
             {filteredProducts.map((product) => (
-              <article key={product.id} className="list-row">
+              <article key={product.id} className="list-row product-card">
                 {product.imageUrl ? (
                   <img className="product-thumb" src={product.imageUrl} alt="" loading="lazy" />
                 ) : (
@@ -2253,45 +2253,47 @@ function ProductsPage() {
                     ↓
                   </Button>
                 </div>
-                <Button variant="secondary" disabled={busy} onClick={() => beginEdit(product)}>Editar</Button>
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    if (product.available) {
+                <div className="product-card-actions">
+                  <Button variant="secondary" disabled={busy} onClick={() => beginEdit(product)}>Editar</Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      if (product.available) {
+                        setError("");
+                        setProductToMakeUnavailable(product);
+                      } else {
+                        void toggleProduct(product);
+                      }
+                    }}
+                  >
+                    {product.available ? "Indisponibilizar" : "Disponibilizar"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      if (product.active) {
+                        setError("");
+                        setProductToDeactivate(product);
+                      } else {
+                        void toggleActive(product);
+                      }
+                    }}
+                  >
+                    {product.active ? "Desativar" : "Reativar"}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => {
                       setError("");
-                      setProductToMakeUnavailable(product);
-                    } else {
-                      void toggleProduct(product);
-                    }
-                  }}
-                >
-                  {product.available ? "Indisponibilizar" : "Disponibilizar"}
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    if (product.active) {
-                      setError("");
-                      setProductToDeactivate(product);
-                    } else {
-                      void toggleActive(product);
-                    }
-                  }}
-                >
-                  {product.active ? "Desativar" : "Reativar"}
-                </Button>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() => {
-                    setError("");
-                    setProductToDelete(product);
-                  }}
-                >
-                  Apagar
-                </Button>
+                      setProductToDelete(product);
+                    }}
+                  >
+                    Apagar
+                  </Button>
+                </div>
               </article>
             ))}
           </div>
