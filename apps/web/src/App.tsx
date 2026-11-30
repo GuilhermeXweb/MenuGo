@@ -1226,8 +1226,11 @@ function KitchenPage({ role }: { role: string }) {
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
+  const [draggedOrderId, setDraggedOrderId] = useState("");
+  const [dragOverStatus, setDragOverStatus] = useState<OrderStatus | "">("");
   const knownReceivedOrders = useRef<{ date: string; ids: Set<string> } | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
+  const draggingRef = useRef(false);
 
   async function toggleSound() {
     if (soundEnabled) {
@@ -1272,7 +1275,7 @@ function KitchenPage({ role }: { role: string }) {
     let fetching = false;
     setLoading(true);
     const loadOrders = async () => {
-      if (fetching) return;
+      if (fetching || draggingRef.current) return;
       fetching = true;
       const query = new URLSearchParams({ status: statusFilter });
       if (date) query.set("date", date);
@@ -1359,6 +1362,8 @@ function KitchenPage({ role }: { role: string }) {
         setCancellingOrder(null);
         setCancelReason("");
       }
+      setDraggedOrderId("");
+      setDragOverStatus("");
     } catch (updateError) {
       setError(getErrorMessage(updateError));
     } finally {
@@ -1378,6 +1383,10 @@ function KitchenPage({ role }: { role: string }) {
       ? allOrderStatuses
       : [statusFilter];
   const isManager = role === "OWNER" || role === "MANAGER";
+
+  function canDropOrder(order: KitchenOrder, targetStatus: OrderStatus) {
+    return nextKitchenAction(order.status, role)?.status === targetStatus;
+  }
 
   return (
     <>
@@ -1435,7 +1444,26 @@ function KitchenPage({ role }: { role: string }) {
           {visibleStatuses.map((status) => {
             const statusOrders = orders.filter((order) => order.status === status);
             return (
-              <section key={status} className="panel min-w-0 p-4 sm:p-5">
+              <section
+                key={status}
+                className={`panel min-w-0 p-4 sm:p-5 kitchen-status-column ${dragOverStatus === status ? "kitchen-status-column-drag-over" : ""}`}
+                onDragOver={(event) => {
+                  if (orders.some((order) => order.id === draggedOrderId && canDropOrder(order, status))) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setDragOverStatus(status);
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget === event.target) setDragOverStatus("");
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const order = orders.find((item) => item.id === draggedOrderId);
+                  setDragOverStatus("");
+                  if (order && canDropOrder(order, status)) void changeStatus(order, status);
+                }}
+              >
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="font-semibold">{orderStatusLabels[status]}</h2>
                   <span className="text-xs text-white/40">{statusOrders.length}</span>
@@ -1447,7 +1475,23 @@ function KitchenPage({ role }: { role: string }) {
                     {statusOrders.map((order) => {
                       const action = nextKitchenAction(order.status, role);
                       return (
-                        <article key={order.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
+                        <article
+                          key={order.id}
+                          draggable={Boolean(action)}
+                          className={`kitchen-order-card rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 ${draggedOrderId === order.id ? "kitchen-order-card-dragging" : ""}`}
+                          onDragStart={(event) => {
+                            if (!action) return;
+                            draggingRef.current = true;
+                            setDraggedOrderId(order.id);
+                            event.dataTransfer.effectAllowed = "move";
+                            event.dataTransfer.setData("text/plain", order.id);
+                          }}
+                          onDragEnd={() => {
+                            draggingRef.current = false;
+                            setDraggedOrderId("");
+                            setDragOverStatus("");
+                          }}
+                        >
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <h3 className="font-semibold">Pedido #{order.publicNumber}</h3>

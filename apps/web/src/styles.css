@@ -395,6 +395,29 @@ a:focus-visible {
   box-shadow: 0 20px 60px rgb(0 0 0 / 12%);
 }
 
+.kitchen-status-column {
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.kitchen-status-column-drag-over {
+  border-color: rgb(253 186 116 / 60%);
+  background: rgb(249 115 22 / 8%);
+  box-shadow: 0 0 0 3px rgb(249 115 22 / 10%);
+}
+
+.kitchen-order-card[draggable="true"] {
+  cursor: grab;
+}
+
+.kitchen-order-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+.kitchen-order-card-dragging {
+  opacity: 0.45;
+  border-color: rgb(253 186 116 / 50%);
+}
+
 .form-control {
   width: 100%;
   min-height: 2.8rem;
