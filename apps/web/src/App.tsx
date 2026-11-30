@@ -2638,6 +2638,7 @@ function AccountsPage() {
   const [merging, setMerging] = useState(false);
   const [pendingMergeRequest, setPendingMergeRequest] = useState<TableMergeRequest | null>(null);
   const [pendingCloseAccount, setPendingCloseAccount] = useState<TableAccount | null>(null);
+  const [pendingUnmergeAccount, setPendingUnmergeAccount] = useState<TableAccount | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -2718,6 +2719,22 @@ function AccountsPage() {
     }
   }
 
+  async function unmergeAccount(account: TableAccount) {
+    setMerging(true);
+    setError("");
+    setSuccess("");
+    try {
+      await apiRequest(`/api/tables/${account.groupId}/unmerge`, { method: "POST" });
+      await loadAccounts();
+      setPendingUnmergeAccount(null);
+      setSuccess(`Mesas ${account.tableNames.join(" + ")} desagrupadas com sucesso.`);
+    } catch (unmergeError) {
+      setError(getErrorMessage(unmergeError));
+    } finally {
+      setMerging(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -2783,6 +2800,21 @@ function AccountsPage() {
           onConfirm={() => void closeAccount(pendingCloseAccount)}
         />
       )}
+      {pendingUnmergeAccount && (
+        <ConfirmationDialog
+          title="Desagrupar estas mesas?"
+          eyebrow="Confirmar desagrupamento"
+          itemName={pendingUnmergeAccount.tableNames.join(" + ")}
+          description="As mesas deixarão de compartilhar a mesma comanda. Os pedidos já registrados continuarão no histórico atual."
+          confirmLabel="Desagrupar mesas"
+          busyLabel="Desagrupando..."
+          tone="warning"
+          busy={merging}
+          error={error}
+          onCancel={() => setPendingUnmergeAccount(null)}
+          onConfirm={() => void unmergeAccount(pendingUnmergeAccount)}
+        />
+      )}
       {loading ? (
         <LoadingPanel label="Buscando comandas..." />
       ) : accounts.length === 0 ? (
@@ -2817,6 +2849,16 @@ function AccountsPage() {
                 >
                   {busyTableId === account.groupId ? "Fechando..." : "Fechar comanda"}
                 </Button>
+                {account.tableIds.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={merging || busyTableId !== ""}
+                    onClick={() => setPendingUnmergeAccount(account)}
+                  >
+                    Desagrupar mesas
+                  </Button>
+                )}
               </div>
               {account.orders.length > 0 ? (
                 <ul className="mt-5 grid gap-2">

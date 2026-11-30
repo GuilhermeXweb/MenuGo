@@ -224,6 +224,33 @@ tablesRouter.post(
   },
 );
 
+tablesRouter.post(
+  "/:id/unmerge",
+  requireRoles(...managementRoles, UserRole.SERVER),
+  async (request, response) => {
+    const { id } = uuidParamSchema.parse(request.params);
+    const table = await DiningTableModel.findOne({
+      _id: id,
+      restaurantId: request.auth!.restaurantId,
+      active: true,
+    }).select("accountGroupId");
+    if (!table) throw new HttpError(404, "NOT_FOUND", "Mesa nÃ£o encontrada.");
+    if (!table.accountGroupId) {
+      throw new HttpError(409, "TABLE_NOT_GROUPED", "Esta mesa nÃ£o estÃ¡ agrupada com outra mesa.");
+    }
+    const members = await DiningTableModel.find({
+      restaurantId: request.auth!.restaurantId,
+      active: true,
+      accountGroupId: table.accountGroupId,
+    }).select("_id");
+    await DiningTableModel.updateMany(
+      { _id: { $in: members.map((member) => member._id) }, restaurantId: request.auth!.restaurantId },
+      { $set: { accountGroupId: null } },
+    );
+    response.json({ data: { tableIds: members.map((member) => member.id) } });
+  },
+);
+
 tablesRouter.get("/", requireRoles(...managementRoles), async (request, response) => {
   const tables = await DiningTableModel.find({
     restaurantId: request.auth!.restaurantId,
