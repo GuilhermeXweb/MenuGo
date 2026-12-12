@@ -243,12 +243,14 @@ function FilterDropdown<T extends string>({
   onChange,
   ariaLabel,
   optionIcon,
+  required = false,
 }: {
   options: Array<{ value: T; label: string }>;
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
   optionIcon?: ReactNode;
+  required?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -291,6 +293,7 @@ function FilterDropdown<T extends string>({
         type="button"
         className="filter-dropdown-trigger"
         aria-label={ariaLabel}
+        aria-required={required || undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={optionsId}
@@ -2114,6 +2117,10 @@ function ProductsPage() {
 
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!categories.some((category) => category.active && category.id === draft.categoryId)) {
+      setError("Selecione uma categoria.");
+      return;
+    }
     const priceValue = Number(draft.price.replace(",", "."));
     const priceCents = Math.round(priceValue * 100);
     if (!Number.isFinite(priceValue) || priceCents < 0 || priceCents > 100_000_000) {
@@ -2294,17 +2301,19 @@ function ProductsPage() {
                 <TextInput required minLength={1} maxLength={120} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
               </Field>
               <Field label="Categoria *">
-                <select
+                <FilterDropdown
                   required
-                  className="form-control"
+                  ariaLabel="Escolher categoria do produto"
+                  options={[
+                    { value: "", label: "Selecione" },
+                    ...categories.filter((category) => category.active).map((category) => ({
+                      value: category.id,
+                      label: category.name,
+                    })),
+                  ]}
                   value={draft.categoryId}
-                  onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}
-                >
-                  <option value="">Selecione</option>
-                  {categories.filter((category) => category.active).map((category) => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
+                  onChange={(categoryId) => setDraft({ ...draft, categoryId })}
+                />
               </Field>
               <Field label="Preço (R$) *">
                 <TextInput
