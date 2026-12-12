@@ -2343,6 +2343,7 @@ function ProductsPage() {
                     {product.category?.name ?? "Sem categoria"} · {product.available ? "Disponível" : "Indisponível"}
                   </span>
                 </span>
+                <span className="hidden shrink-0 whitespace-nowrap text-sm font-semibold text-white/75 sm:block">{formatCurrency(product.priceCents)}</span>
                 <div className="product-actions-container" ref={openProductActions === product.id ? productActionsRef : null}>
                   <button
                     type="button"
@@ -2413,7 +2414,6 @@ function ProductsPage() {
                     </Button>
                   </div>
                 </div>
-                <span className="hidden text-sm font-semibold text-white/75 sm:block">{formatCurrency(product.priceCents)}</span>
               </article>
             ))}
           </div>
