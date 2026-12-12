@@ -1200,6 +1200,7 @@ function KitchenPage({ role }: { role: string }) {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundNotice, setSoundNotice] = useState("");
   const [mergingTables, setMergingTables] = useState(false);
+  const [pendingKitchenMerge, setPendingKitchenMerge] = useState<{ tableIds: string[]; tableNames: string[] } | null>(null);
   const [draggedOrderId, setDraggedOrderId] = useState("");
   const [dragOverStatus, setDragOverStatus] = useState<OrderStatus | "">("");
   const knownReceivedOrders = useRef<{ date: string; ids: Set<string> } | null>(null);
@@ -1369,19 +1370,28 @@ function KitchenPage({ role }: { role: string }) {
     await changeStatus(cancellingOrder, "CANCELLED", cancelReason.trim());
   }
 
-  async function mergeKitchenTables() {
+  function requestKitchenTableMerge() {
     const selectedAccounts = tableAccounts.filter((account) => selectedKitchenGroups.includes(account.groupId));
     const tableIds = selectedAccounts.flatMap((account) => account.tableIds);
     const tableNames = selectedAccounts.flatMap((account) => account.tableNames);
     if (selectedAccounts.length < 2 || tableIds.length < 2) return;
-    if (!window.confirm(`Juntar ${tableNames.join(" + ")} em uma única comanda?`)) return;
+    setError("");
+    setPendingKitchenMerge({ tableIds, tableNames });
+  }
+
+  async function mergeKitchenTables() {
+    if (!pendingKitchenMerge) return;
     setMergingTables(true);
     setError("");
     try {
-      await apiRequest("/api/tables/merge", { method: "POST", body: jsonBody({ tableIds }) });
+      await apiRequest("/api/tables/merge", {
+        method: "POST",
+        body: jsonBody({ tableIds: pendingKitchenMerge.tableIds }),
+      });
       setSelectedKitchenGroups([]);
+      setPendingKitchenMerge(null);
       setTableAccounts(await apiRequest<TableAccount[]>("/api/tables/accounts"));
-      setSuccess("Mesas juntadas em uma única comanda. A fila foi atualizada.");
+      setSuccess(`Mesas ${pendingKitchenMerge.tableNames.join(" + ")} juntadas em uma única comanda. A fila foi atualizada.`);
     } catch (mergeError) {
       setError(getErrorMessage(mergeError));
     } finally {
@@ -1431,7 +1441,7 @@ function KitchenPage({ role }: { role: string }) {
               </Field>
             </div>
             {selectedKitchenGroups.length >= 2 && (
-              <Button type="button" disabled={mergingTables} onClick={() => void mergeKitchenTables()}>
+              <Button type="button" disabled={mergingTables} onClick={requestKitchenTableMerge}>
                 {mergingTables ? "Juntando..." : "Juntar mesas selecionadas"}
               </Button>
             )}
@@ -1678,6 +1688,24 @@ function KitchenPage({ role }: { role: string }) {
             </div>
           </form>
         </div>
+      )}
+      {pendingKitchenMerge && (
+        <ConfirmationDialog
+          title="Confirmar junção das mesas?"
+          eyebrow="Confirmar junção"
+          itemName={pendingKitchenMerge.tableNames.join(" + ")}
+          description="Os pedidos das mesas selecionadas passarão a fazer parte da mesma comanda. Essa ação vale para o atendimento atual."
+          confirmLabel="Confirmar junção"
+          busyLabel="Juntando mesas..."
+          tone="warning"
+          busy={mergingTables}
+          error={error}
+          onCancel={() => {
+            setPendingKitchenMerge(null);
+            setError("");
+          }}
+          onConfirm={() => void mergeKitchenTables()}
+        />
       )}
     </>
   );
