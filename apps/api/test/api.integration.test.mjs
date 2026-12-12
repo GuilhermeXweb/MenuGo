@@ -46,6 +46,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
   async function register(email) {
     const response = await request("/api/auth/register", {
       method: "POST",
+      headers: { Forwarded: "for=203.0.113.1;proto=https;host=example.test" },
       body: JSON.stringify({
         restaurantName: `Test Restaurant ${suffix}`,
         ownerName: "Test Owner",
@@ -117,6 +118,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(second.body.data.restaurant.slug, `test-restaurant-${suffix}-2`);
     const duplicateEmailRegistration = await request("/api/auth/register", {
       method: "POST",
+      headers: { Forwarded: "for=203.0.113.1;proto=https;host=example.test" },
       body: JSON.stringify({
         restaurantName: `Duplicate Test Restaurant ${suffix}`,
         ownerName: "Duplicate Owner",

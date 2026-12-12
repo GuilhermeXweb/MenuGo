@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import mongoose, { Types } from "mongoose";
 import { createSession, hashPassword, requireAuth, revokeSession, verifyPassword } from "../auth.js";
 import { HttpError } from "../errors.js";
@@ -11,6 +11,11 @@ export const authRouter = Router();
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  keyGenerator: (request) => {
+    const ip = request.ip ?? request.socket.remoteAddress;
+    if (!ip) throw new Error("Unable to determine client IP for rate limiting.");
+    return ipKeyGenerator(ip, 56);
+  },
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
