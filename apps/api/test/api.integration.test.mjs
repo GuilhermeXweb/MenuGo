@@ -43,14 +43,13 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     return fetch(`${baseUrl}${path}`, { ...options, headers });
   }
 
-  async function register(slug) {
+  async function register(email) {
     const response = await request("/api/auth/register", {
       method: "POST",
       body: JSON.stringify({
         restaurantName: `Test Restaurant ${suffix}`,
-        slug,
         ownerName: "Test Owner",
-        email: `owner-${suffix}@example.test`,
+        email,
         password: "A-strong-password-123",
       }),
     });
@@ -107,12 +106,26 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     });
     assert.equal(unauthenticatedMutation.status, 401);
 
-    const first = await register(`test-${suffix}-one`);
+    const first = await register(`owner-${suffix}-one@example.test`);
     const firstRestaurantId = first.body.data.restaurant.id;
+    const firstRestaurantSlug = first.body.data.restaurant.slug;
     createdRestaurantIds.push(firstRestaurantId);
-    const second = await register(`test-${suffix}-two`);
+    const second = await register(`owner-${suffix}-two@example.test`);
     const secondRestaurantId = second.body.data.restaurant.id;
     createdRestaurantIds.push(secondRestaurantId);
+    assert.equal(firstRestaurantSlug, `test-restaurant-${suffix}`);
+    assert.equal(second.body.data.restaurant.slug, `test-restaurant-${suffix}-2`);
+    const duplicateEmailRegistration = await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        restaurantName: `Duplicate Test Restaurant ${suffix}`,
+        ownerName: "Duplicate Owner",
+        email: `owner-${suffix}-one@example.test`,
+        password: "A-strong-password-123",
+      }),
+    });
+    assert.equal(duplicateEmailRegistration.status, 409);
+    assert.equal((await duplicateEmailRegistration.json()).error.code, "EMAIL_ALREADY_REGISTERED");
     cookies = first.cookie;
 
     const firstUser = await models.UserModel.findOne({ restaurantId: firstRestaurantId })
@@ -129,7 +142,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const restaurantResponse = await request("/api/restaurant", {}, cookies);
     assert.equal(restaurantResponse.status, 200);
     const restaurant = (await restaurantResponse.json()).data;
-    assert.equal(restaurant.slug, `test-${suffix}-one`);
+    assert.equal(restaurant.slug, firstRestaurantSlug);
     assert.equal(restaurant.receivingOrders, true);
 
     const restaurantUpdate = await request(
@@ -386,7 +399,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(deleteMissingTable.status, 404);
 
     const publicMenuResponse = await request(
-      `/api/public/menu/test-${suffix}-one/${table.id}`,
+      `/api/public/menu/${firstRestaurantSlug}/${table.id}`,
     );
     assert.equal(publicMenuResponse.status, 200);
     const publicMenu = (await publicMenuResponse.json()).data;
@@ -395,11 +408,11 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     assert.equal(publicMenu.categories[0].products[0].id, product.id);
 
     const menuForForeignTable = await request(
-      `/api/public/menu/test-${suffix}-one/${"0123456789abcdef01234567"}`,
+      `/api/public/menu/${firstRestaurantSlug}/${"0123456789abcdef01234567"}`,
     );
     assert.equal(menuForForeignTable.status, 404);
     const invalidTableId = await request(
-      "/api/public/menu/test-" + suffix + "-one/not-an-id",
+      `/api/public/menu/${firstRestaurantSlug}/not-an-id`,
     );
     assert.equal(invalidTableId.status, 400);
     const invalidCategoryId = await request(
@@ -809,7 +822,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     );
     assert.equal(deactivateTable.status, 200);
     const menuForDisabledTable = await request(
-      `/api/public/menu/test-${suffix}-one/${table.id}`,
+      `/api/public/menu/${firstRestaurantSlug}/${table.id}`,
     );
     assert.equal(menuForDisabledTable.status, 404);
     const orderForDisabledTable = await request("/api/public/orders", {
@@ -848,8 +861,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const loginResponse = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        restaurantSlug: `test-${suffix}-one`,
-        email: `owner-${suffix}@example.test`,
+        email: `owner-${suffix}-one@example.test`,
         password: "incorrect-password",
       }),
     });
@@ -858,8 +870,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const validLogin = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        restaurantSlug: `test-${suffix}-one`,
-        email: `owner-${suffix}@example.test`,
+        email: `owner-${suffix}-one@example.test`,
         password: "A-strong-password-123",
       }),
     });
@@ -877,8 +888,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const expiringLogin = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        restaurantSlug: `test-${suffix}-one`,
-        email: `owner-${suffix}@example.test`,
+        email: `owner-${suffix}-one@example.test`,
         password: "A-strong-password-123",
       }),
     });
@@ -914,8 +924,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const kitchenLogin = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        restaurantSlug: `test-${suffix}-two`,
-        email: `owner-${suffix}@example.test`,
+        email: `owner-${suffix}-two@example.test`,
         password: "A-strong-password-123",
       }),
     });
@@ -927,12 +936,11 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     );
     assert.equal(kitchenCategories.status, 403);
 
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       const failedLogin = await request("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
-          restaurantSlug: `test-${suffix}-one`,
-          email: `owner-${suffix}@example.test`,
+          email: `owner-${suffix}-one@example.test`,
           password: "incorrect-password",
         }),
       });
@@ -942,8 +950,7 @@ test("authenticated restaurant workflows, tenant isolation, and idempotent order
     const rateLimitedLogin = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        restaurantSlug: `test-${suffix}-one`,
-        email: `owner-${suffix}@example.test`,
+        email: `owner-${suffix}-one@example.test`,
         password: "incorrect-password",
       }),
     });

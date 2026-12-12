@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createOrderSchema,
   dashboardQuerySchema,
+  loginSchema,
   productSchema,
   publicMenuParamsSchema,
   registerSchema,
@@ -10,10 +11,9 @@ import {
   trackingParamsSchema,
 } from "../dist/validation.js";
 
-test("restaurant registration normalizes email and accepts a valid public slug", () => {
+test("restaurant registration does not require a public slug and normalizes email", () => {
   const result = registerSchema.safeParse({
     restaurantName: "MenuGo Demo",
-    slug: "menugo-demo",
     ownerName: "Owner Name",
     email: "OWNER@EXAMPLE.COM",
     password: "a-secure-password",
@@ -25,16 +25,27 @@ test("restaurant registration normalizes email and accepts a valid public slug",
   }
 });
 
-test("registration rejects malformed slugs and short passwords", () => {
+test("registration rejects short passwords", () => {
   const result = registerSchema.safeParse({
     restaurantName: "MenuGo Demo",
-    slug: "MenuGo Demo!",
     ownerName: "Owner Name",
     email: "owner@example.com",
     password: "short",
   });
 
   assert.equal(result.success, false);
+});
+
+test("login accepts email and password without a restaurant identifier", () => {
+  const result = loginSchema.safeParse({
+    email: "OWNER@EXAMPLE.COM",
+    password: "a-secure-password",
+  });
+
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.email, "owner@example.com");
+  }
 });
 
 test("order validation supports notes on separate lines and bounds quantities", () => {

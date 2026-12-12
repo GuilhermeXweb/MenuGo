@@ -42,8 +42,8 @@ O MenuGo conecta três fluxos principais:
 
 ### Acesso e segurança
 
-- Cadastro de restaurante e usuário responsável.
-- Login, logout, sessão persistida e redirecionamento entre área pública e administrativa.
+- Cadastro de restaurante e usuário responsável; o identificador público do cardápio é gerado automaticamente a partir do nome, com sufixo em caso de repetição.
+- Login por e-mail e senha, logout, sessão persistida e redirecionamento entre área pública e administrativa. Cada e-mail identifica uma única conta no sistema.
 - Controle de acesso por papel: `OWNER`, `MANAGER`, `KITCHEN` e `SERVER`.
 - Isolamento dos dados por restaurante.
 - Validação de payloads, cookies de sessão, proteção HTTP e tratamento padronizado de erros.
@@ -93,7 +93,6 @@ O MenuGo conecta três fluxos principais:
 
 ## Login de teste
 
-- Restaurante: `menugo-teste-admin-64342b8afb`
 - E-mail: `admin-64342b8afb@example.test`
 - Senha: `MGo-THahiT16A6sorKOrUOLvpLr2`
 

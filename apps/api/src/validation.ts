@@ -11,7 +11,6 @@ const slugSchema = z
 
 export const registerSchema = z.object({
   restaurantName: z.string().trim().min(2).max(100),
-  slug: slugSchema,
   ownerName: z.string().trim().min(2).max(100),
   email: emailSchema,
   password: z.string().min(8).max(72),
@@ -19,7 +18,6 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  restaurantSlug: slugSchema,
   email: emailSchema,
   password: z.string().min(1).max(72),
 });

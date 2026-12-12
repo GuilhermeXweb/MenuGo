@@ -64,7 +64,7 @@ const userSchema = new Schema(
   commonOptions,
 );
 userSchema.index({ restaurantId: 1, email: 1 }, { unique: true });
-userSchema.index({ email: 1 });
+userSchema.index({ email: 1 }, { unique: true, name: "email_unique" });
 userSchema.index({ restaurantId: 1, role: 1 });
 
 const userSessionSchema = new Schema(

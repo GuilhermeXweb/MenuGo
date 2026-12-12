@@ -666,14 +666,11 @@ function AdminLayout({
           <span className="mt-2 block truncate text-sm font-semibold text-white/85">
             {session.restaurant.name}
           </span>
-          <span className="mt-1 block truncate text-xs text-white/35">
-            @{session.restaurant.slug}
-          </span>
         </div>
         <nav className="grid gap-1 px-3" aria-label="Navegação administrativa">
           {navItems()}
         </nav>
-        <div className="mt-auto border-t border-white/[0.07] p-4">
+        <div className="admin-sidebar-footer mt-auto border-t border-white/[0.07] p-4">
           <div className="flex items-center gap-3 px-2 py-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-300/15 font-semibold text-orange-100">
               {userInitial}
@@ -823,7 +820,6 @@ function AuthPage({
   const isRegister = mode === "register";
   const [values, setValues] = useState({
     restaurantName: "",
-    slug: "",
     ownerName: "",
     email: "",
     password: "",
@@ -843,14 +839,12 @@ function AuthPage({
           isRegister
             ? {
                 restaurantName: values.restaurantName,
-                slug: values.slug,
                 ownerName: values.ownerName,
                 email: values.email,
                 password: values.password,
                 phone: values.phone || undefined,
               }
             : {
-                restaurantSlug: values.slug,
                 email: values.email,
                 password: values.password,
               },
@@ -909,7 +903,7 @@ function AuthPage({
             <p className="mt-2 text-sm leading-6 text-white/40">
               {isRegister
                 ? "Cadastre o responsável e os dados iniciais do estabelecimento."
-                : "Use o identificador do restaurante e suas credenciais."}
+                : "Entre com seu e-mail e senha."}
             </p>
           </div>
           {error && <Feedback message={error} />}
@@ -927,29 +921,15 @@ function AuthPage({
                     placeholder="Ex.: Cantina da Vila"
                   />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Identificador público" hint="Use letras minúsculas, números e hífens.">
-                    <TextInput
-                      autoComplete="username"
-                      required
-                      minLength={3}
-                      maxLength={48}
-                      pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                      value={values.slug}
-                      onChange={(event) => update("slug", event.target.value.toLowerCase())}
-                      placeholder="cantina-da-vila"
-                    />
-                  </Field>
-                  <Field label="Telefone (opcional)">
-                    <TextInput
-                      autoComplete="tel"
-                      maxLength={30}
-                      value={values.phone}
-                      onChange={(event) => update("phone", event.target.value)}
-                      placeholder="(11) 99999-9999"
-                    />
-                  </Field>
-                </div>
+                <Field label="Telefone (opcional)">
+                  <TextInput
+                    autoComplete="tel"
+                    maxLength={30}
+                    value={values.phone}
+                    onChange={(event) => update("phone", event.target.value)}
+                    placeholder="(11) 99999-9999"
+                  />
+                </Field>
                 <Field label="Nome do responsável">
                   <TextInput
                     autoComplete="name"
@@ -962,19 +942,7 @@ function AuthPage({
                   />
                 </Field>
               </>
-            ) : (
-              <Field label="Identificador do restaurante">
-                <TextInput
-                  autoComplete="username"
-                  required
-                  minLength={3}
-                  maxLength={48}
-                  value={values.slug}
-                  onChange={(event) => update("slug", event.target.value.toLowerCase())}
-                  placeholder="cantina-da-vila"
-                />
-              </Field>
-            )}
+            ) : null}
             <Field label="E-mail">
               <TextInput
                 type="email"
@@ -2052,6 +2020,31 @@ function ProductsPage() {
   const [productToMakeUnavailable, setProductToMakeUnavailable] = useState<Product | null>(null);
   const [productToDeactivate, setProductToDeactivate] = useState<Product | null>(null);
   const [openProductActions, setOpenProductActions] = useState<string | null>(null);
+  const productActionsRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openProductActions) return;
+
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (!productActionsRef.current?.contains(event.target as Node)) {
+        setOpenProductActions(null);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        productActionsRef.current?.querySelector<HTMLButtonElement>(".product-actions-toggle")?.focus();
+        setOpenProductActions(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [openProductActions]);
 
   async function loadData() {
     const [categoryData, productData] = await Promise.all([
@@ -2350,58 +2343,77 @@ function ProductsPage() {
                     {product.category?.name ?? "Sem categoria"} · {product.available ? "Disponível" : "Indisponível"}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="product-actions-toggle"
-                  aria-label={`${openProductActions === product.id ? "Ocultar" : "Mostrar"} ações de ${product.name}`}
-                  aria-expanded={openProductActions === product.id}
-                  onClick={() => setOpenProductActions((current) => current === product.id ? null : product.id)}
-                >
-                  <span>Ações</span>
-                  <span className={`product-actions-chevron ${openProductActions === product.id ? "product-actions-chevron-open" : ""}`} aria-hidden="true" />
-                </button>
+                <div className="product-actions-container" ref={openProductActions === product.id ? productActionsRef : null}>
+                  <button
+                    type="button"
+                    className="product-actions-toggle"
+                    aria-label={`${openProductActions === product.id ? "Ocultar" : "Mostrar"} ações de ${product.name}`}
+                    aria-expanded={openProductActions === product.id}
+                    aria-controls={`product-actions-${product.id}`}
+                    onClick={() => setOpenProductActions((current) => current === product.id ? null : product.id)}
+                  >
+                    <span>Ações</span>
+                    <span className={`product-actions-chevron ${openProductActions === product.id ? "product-actions-chevron-open" : ""}`} aria-hidden="true" />
+                  </button>
+                  <div
+                    id={`product-actions-${product.id}`}
+                    className="product-card-actions"
+                    hidden={openProductActions !== product.id}
+                  >
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setOpenProductActions(null);
+                        beginEdit(product);
+                      }}
+                    >
+                      Editar
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setOpenProductActions(null);
+                        if (product.available) {
+                          setError("");
+                          setProductToMakeUnavailable(product);
+                        } else {
+                          void toggleProduct(product);
+                        }
+                      }}
+                    >
+                      {product.available ? "Indisponibilizar" : "Disponibilizar"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setOpenProductActions(null);
+                        if (product.active) {
+                          setError("");
+                          setProductToDeactivate(product);
+                        } else {
+                          void toggleActive(product);
+                        }
+                      }}
+                    >
+                      {product.active ? "Desativar" : "Reativar"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => {
+                        setOpenProductActions(null);
+                        setError("");
+                        setProductToDelete(product);
+                      }}
+                    >
+                      Apagar
+                    </Button>
+                  </div>
+                </div>
                 <span className="hidden text-sm font-semibold text-white/75 sm:block">{formatCurrency(product.priceCents)}</span>
-                {openProductActions === product.id && <div className="product-card-actions">
-                  <Button variant="secondary" disabled={busy} onClick={() => beginEdit(product)}>Editar</Button>
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      if (product.available) {
-                        setError("");
-                        setProductToMakeUnavailable(product);
-                      } else {
-                        void toggleProduct(product);
-                      }
-                    }}
-                  >
-                    {product.available ? "Indisponibilizar" : "Disponibilizar"}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      if (product.active) {
-                        setError("");
-                        setProductToDeactivate(product);
-                      } else {
-                        void toggleActive(product);
-                      }
-                    }}
-                  >
-                    {product.active ? "Desativar" : "Reativar"}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={busy}
-                    onClick={() => {
-                      setError("");
-                      setProductToDelete(product);
-                    }}
-                  >
-                    Apagar
-                  </Button>
-                </div>}
               </article>
             ))}
           </div>

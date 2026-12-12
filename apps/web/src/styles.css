@@ -332,9 +332,21 @@ a:focus-visible {
   z-index: 40;
   inset: 0 auto 0 0;
   display: flex;
+  max-height: 100vh;
+  max-height: 100dvh;
   width: 16rem;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-right: 1px solid rgb(255 255 255 / 6%);
+  background: #14151b;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.admin-sidebar-footer {
+  position: sticky;
+  bottom: 0;
+  flex: 0 0 auto;
   background: #14151b;
 }
 
@@ -773,6 +785,11 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
+.product-actions-container {
+  position: relative;
+  flex: 0 0 auto;
+}
+
 .product-actions-toggle:hover,
 .product-actions-toggle[aria-expanded="true"] {
   border-color: rgb(253 186 116 / 45%);
@@ -796,9 +813,28 @@ input[type="checkbox"] {
 }
 
 .product-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  display: grid;
+  min-width: 13rem;
+  gap: 0.4rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.9rem;
+  background: #1b1b22;
+  padding: 0.5rem;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 35%);
+}
+
+.product-card-actions[hidden] {
+  display: none;
+}
+
+.product-card-actions button {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: nowrap;
 }
 
 .list-row > div[aria-label] button:disabled {
@@ -1557,20 +1593,6 @@ input[type="checkbox"] {
     min-width: 0;
   }
 
-  .products-grid .product-card-actions {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    width: 100%;
-  }
-
-  .products-grid .product-card-actions button {
-    min-width: 0;
-    width: 100%;
-    padding-inline: 0.5rem;
-    white-space: normal;
-  }
 }
 
 @media (max-width: 639px) {
